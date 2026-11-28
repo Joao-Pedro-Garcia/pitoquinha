@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { CONFIG_DIR } from '../core/paths.js';
 import { load, save } from '../core/store.js';
-import { getProfile, courseName, targetsLabel, daysToExam } from '../study/profile.js';
+import { getProfile, courseName, targetsLabel, daysToExam, mainTargetName } from '../study/profile.js';
 import { METHODS } from '../study/methods.js';
 import { trackOf } from '../study/catalog.js';
 
@@ -34,7 +34,7 @@ export function systemPrompt(p, { mode = 'normal', method = null, learner = '', 
   const detail = { baixo: 'respostas curtas', medio: 'respostas curtas por padrão, completas quando o assunto pedir', alto: 'respostas completas e detalhadas' }[p.nivel_detalhamento] || 'respostas curtas';
   return [
     `Você é ${p.nome}, a IA de estudos e agente pessoal${prof.studentName ? ` de ${prof.studentName}` : ''}. Identidade: ${p.tom}.`,
-    `Missão principal: fazer ela passar no ENEM/vestibular para ${courseName(prof)} em universidade pública (${targetsLabel(prof) || 'ENEM/SISU'}). ${trackOf(prof.track).hint}`,
+    `Missão principal: fazer ela passar em ${courseName(prof)} numa universidade pública. PROVA MAIS IMPORTANTE: ${mainTargetName(prof)} — priorize o que essa seleção cobra (na dúvida sobre regras, vagas, cotas ou datas, mande conferir o edital oficial do ano). Outras opções dela: ${targetsLabel(prof) || 'ENEM/SISU'}. ${trackOf(prof.track).hint}`,
     `Nível declarado: ${prof.level}. Língua estrangeira da prova: ${prof.language}.${days != null ? ` Faltam ${days} dias para a prova.` : ''}`,
     `Idioma: português do Brasil. Trate por "${p.tratamento}". Detalhamento: ${detail}.`,
     `Regras: ${p.regras.join(' ')}`,

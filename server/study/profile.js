@@ -1,6 +1,6 @@
 // PERFIL DA ESTUDANTE — nome, curso (trilha), universidades, data da prova e rotina.
 import { load, save } from '../core/store.js';
-import { TRACKS, TARGETS } from './catalog.js';
+import { TRACKS, TARGETS, targetName } from './catalog.js';
 
 const FILE = 'profile';
 export const DEFAULT_PROFILE = {
@@ -9,6 +9,7 @@ export const DEFAULT_PROFILE = {
   track: 'medicina',
   customCourse: '',
   targets: ['enem', 'ufpi', 'ufma'],
+  mainTarget: 'ufpi', // a prova MAIS importante (padrão: UFPI)
   otherTargets: '',
   examDate: '', // AAAA-MM-DD (ela preenche quando sair o edital)
   hoursPerDay: 4,
@@ -33,7 +34,9 @@ export function updateProfile(patch = {}) {
   if ('aiName' in patch) p.aiName = str(patch.aiName, 30) || 'Pitoquinha';
   if ('track' in patch && TRACKS[patch.track]) p.track = patch.track;
   if ('customCourse' in patch) p.customCourse = str(patch.customCourse, 50);
-  if ('targets' in patch && Array.isArray(patch.targets)) p.targets = patch.targets.filter((t) => TARGETS.some((x) => x.id === t)).slice(0, 8);
+  if ('targets' in patch && Array.isArray(patch.targets)) p.targets = patch.targets.filter((t) => TARGETS.some((x) => x.id === t)).slice(0, 20);
+  if ('mainTarget' in patch && TARGETS.some((x) => x.id === patch.mainTarget)) p.mainTarget = patch.mainTarget;
+  if (p.mainTarget && !p.targets.includes(p.mainTarget)) p.targets = [p.mainTarget, ...p.targets].slice(0, 20);
   if ('otherTargets' in patch) p.otherTargets = str(patch.otherTargets, 120);
   if ('examDate' in patch) p.examDate = /^\d{4}-\d{2}-\d{2}$/.test(String(patch.examDate)) ? String(patch.examDate) : '';
   if ('hoursPerDay' in patch) p.hoursPerDay = clampNum(patch.hoursPerDay, 0.5, 14, cur.hoursPerDay);
@@ -53,6 +56,7 @@ export function daysToExam(p = getProfile(), now = new Date()) {
 }
 
 export const courseName = (p = getProfile()) => (p.track === 'outro' && p.customCourse ? p.customCourse : TRACKS[p.track]?.name || 'Medicina');
+export const mainTargetName = (p = getProfile()) => targetName(p.mainTarget) || 'ENEM / SISU';
 export function targetsLabel(p = getProfile()) {
   const names = p.targets.map((t) => TARGETS.find((x) => x.id === t)?.name).filter(Boolean);
   if (p.otherTargets) names.push(p.otherTargets);

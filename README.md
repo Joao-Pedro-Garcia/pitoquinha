@@ -3,7 +3,7 @@
 <img src="public/icons/icon.svg" width="96" alt="Logo da Pitoquinha">
 
 A **Pitoquinha** é uma IA de estudos feita para passar no **ENEM** e em vestibulares de
-**universidade pública**. O foco principal é **Medicina** (UFPI, UFMA, UEMA/PAES…), e dá para
+**universidade pública**. O foco principal é **Medicina** — com a **UFPI** como prova principal (dá para trocar) e as outras federais (UFDPar, UFMA, UFC, UFPE, UFRN, UFPB, UFPA, UFBA…) e estaduais (UEMA/PAES, UESPI), e dá para
 trocar o curso nas configurações (Direito, Engenharia, Odontologia, Enfermagem, Psicologia…).
 
 Ela usa a **mesma tecnologia do JARVIS** (microfone com Whisper, fotos e vídeos, Groq e Gemini
@@ -12,6 +12,16 @@ interface. **O JARVIS continua igual**: são repositórios separados, e a Pitoqu
 chaves do JARVIS se você pedir.
 
 Tudo **gratuito**: sem assinatura e sem cartão.
+
+## Contas: cada pessoa com o seu progresso
+
+- Na primeira vez no aparelho, quem instalou cria a conta do **administrador** (nome + senha de 4 a 8 números).
+- Outras pessoas tocam em **“Sou nova(o) aqui — criar conta”**. Cada uma tem os **seus** dados, separados:
+  respostas do primeiro acesso, plano, dias de estudo 🔥, flashcards, questões, redações, conversas e lembretes.
+- As perguntas do primeiro acesso aparecem **uma vez só** por pessoa. Para mudar depois: ⚙️ Configurações.
+- Quem entra uma vez **fica conectado** naquele aparelho.
+- Só o **administrador** vê as chaves da IA, a lista de pessoas (nova senha para quem esqueceu, apagar conta)
+  e os backups. As outras pessoas usam a IA que o administrador ligou.
 
 ## O que ela faz
 
@@ -50,9 +60,20 @@ Depois, abra no **Chrome**: **http://localhost:3001**
 - A Pitoquinha usa a porta **3001** e o JARVIS a **3000**: os dois podem ficar ligados juntos.
 - Para instalar como app: no Chrome, menu ⋮ → **Adicionar à tela inicial**.
 
+### Abrir para outras pessoas (link grátis)
+
+Com a Pitoquinha ligada e a **sua** conta já criada, numa **sessão nova** do Termux:
+
+```sh
+sh ~/pitoquinha/scripts/online.sh
+```
+
+Aparece um link `https://….trycloudflare.com`: mande para as pessoas. Ele funciona enquanto o seu
+celular estiver ligado com o Termux aberto, e muda cada vez que você liga.
+
 ### Ligar a inteligência (grátis)
 
-Na primeira vez a Pitoquinha pergunta seu nome, curso, onde quer passar e sua rotina, e pede:
+Na primeira vez (só o administrador) a Pitoquinha pede:
 
 1. **Groq** (conversa, microfone e questões): console.groq.com → API Keys → Create API Key.
 2. **Google Gemini** (enxergar fotos): aistudio.google.com → Get API key → Create API key.

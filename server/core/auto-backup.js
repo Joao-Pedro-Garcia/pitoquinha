@@ -1,6 +1,6 @@
-// BACKUP AUTOMÁTICO — uma cópia por dia de tudo o que é seu (memórias, tarefas e
-// rotinas, conversas, configurações, Bíblia, personalidade), guardada por 14 dias.
-//   • data/backups/auto/          (dentro do JARVIS)
+// BACKUP AUTOMÁTICO — uma cópia por dia de tudo (contas e, de cada pessoa: perfil, progresso,
+// flashcards, questões, redações, conversas, lembretes, configurações), guardada por 14 dias.
+//   • data/backups/auto/          (dentro da Pitoquinha)
 //   • ~/storage/shared/Documents/PITOQUINHA-backups  (no armazenamento do celular, se o Termux
 //     tiver permissão: `termux-setup-storage`) ou PITOQUINHA_BACKUP_DIR — sobrevive mesmo se o
 //     Termux for apagado.
@@ -24,9 +24,14 @@ export function externalDir() {
 }
 const today = (d = new Date()) => d.toLocaleDateString('sv-SE', { timeZone: process.env.PITOQUINHA_TIMEZONE || 'America/Fortaleza' });
 
+// Arquivos do aparelho (data/*.json) e de CADA PESSOA (data/users/<id>/*.json).
+const FILE_RE = /^(users\/[0-9a-f-]{36}\/)?[\w-]+\.json$/;
 function dataFiles() {
   if (!fs.existsSync(DATA_DIR)) return [];
-  return fs.readdirSync(DATA_DIR).filter((f) => /^[\w-]+\.json$/.test(f) && !EXCLUDE.has(f) && fs.statSync(path.join(DATA_DIR, f)).isFile());
+  const top = fs.readdirSync(DATA_DIR).filter((f) => /^[\w-]+\.json$/.test(f) && !EXCLUDE.has(f) && fs.statSync(path.join(DATA_DIR, f)).isFile());
+  const udir = path.join(DATA_DIR, 'users');
+  const per = fs.existsSync(udir) ? fs.readdirSync(udir).filter((d) => /^[0-9a-f-]{36}$/.test(d)).flatMap((d) => fs.readdirSync(path.join(udir, d)).filter((f) => /^[\w-]+\.json$/.test(f)).map((f) => `users/${d}/${f}`)) : [];
+  return [...top, ...per];
 }
 
 function prune(dir) {
@@ -77,10 +82,10 @@ export function restoreBackup(name) {
   let bundle;
   try { bundle = JSON.parse(zlib.gunzipSync(fs.readFileSync(p)).toString('utf8')); } catch { throw Object.assign(new Error('Arquivo de backup danificado'), { status: 422 }); }
   if (bundle?.app !== 'PITOQUINHA' || typeof bundle.files !== 'object') throw Object.assign(new Error('Arquivo de backup danificado'), { status: 422 });
-  const entries = Object.entries(bundle.files).filter(([f, c]) => /^[\w-]+\.json$/.test(f) && !EXCLUDE.has(f) && typeof c === 'string');
+  const entries = Object.entries(bundle.files).filter(([f, c]) => FILE_RE.test(f) && !EXCLUDE.has(f) && typeof c === 'string');
   for (const [, c] of entries) JSON.parse(c); // tudo válido antes de mexer em qualquer arquivo
   const safety = makeBackup('antes-de-restaurar');
-  for (const [f, c] of entries) fs.writeFileSync(path.join(DATA_DIR, f), c);
+  for (const [f, c] of entries) { fs.mkdirSync(path.dirname(path.join(DATA_DIR, f)), { recursive: true }); fs.writeFileSync(path.join(DATA_DIR, f), c); }
   clearCache();
   log.info('sistema', `Backup restaurado (${entries.length} arquivo(s)); estado anterior guardado em ${safety.name}`);
   return { restored: entries.length, safety: safety.name };

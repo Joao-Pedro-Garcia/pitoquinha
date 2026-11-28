@@ -2,12 +2,12 @@
 // - Interface disponível offline (cache dos arquivos estáticos).
 // - Dados (/api/) NUNCA vêm do cache: nada antigo é mostrado como atual.
 // - Nova versão: fica "esperando" até o usuário tocar em "Atualizar".
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 const CACHE = `pitoquinha-${VERSION}`;
 const ASSETS = ['/', '/index.html', '/css/pitoquinha.css', '/manifest.webmanifest', '/icons/icon.svg', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/maskable-512.png',
   '/js/app.js', '/js/core/bus.js', '/js/core/api.js', '/js/core/state.js', '/js/core/settings.js', '/js/core/logger.js',
   '/js/modules/hearing.js', '/js/modules/voice.js', '/js/modules/sounds.js', '/js/modules/device.js', '/js/modules/attach.js',
-  '/js/ui/dom.js', '/js/ui/md.js', '/js/ui/shared.js', '/js/ui/home.js', '/js/ui/quiz.js', '/js/ui/cards.js', '/js/ui/study-views.js', '/js/ui/essay.js', '/js/ui/settings.js', '/js/ui/onboarding.js', '/js/ui/session.js'];
+  '/js/ui/dom.js', '/js/ui/md.js', '/js/ui/shared.js', '/js/ui/home.js', '/js/ui/quiz.js', '/js/ui/cards.js', '/js/ui/study-views.js', '/js/ui/essay.js', '/js/ui/settings.js', '/js/ui/onboarding.js', '/js/ui/session.js', '/js/ui/auth.js'];
 
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS))); });
 self.addEventListener('message', (e) => { if (e.data === 'SKIP_WAITING') self.skipWaiting(); });

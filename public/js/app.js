@@ -22,6 +22,7 @@ import { renderMore, renderPlan, renderMethods, renderProgress } from './ui/stud
 import { renderEssay } from './ui/essay.js';
 import { renderSettings, applyLook } from './ui/settings.js';
 import { showOnboarding } from './ui/onboarding.js';
+import { showAuth } from './ui/auth.js';
 import { startSession, currentSession, endChatSession } from './ui/session.js';
 
 const isAndroid = /Android/i.test(navigator.userAgent);
@@ -53,8 +54,10 @@ document.addEventListener('click', (e) => {
 });
 
 // ============================================================ conversa
-let chatId = (() => { try { return localStorage.getItem('pitoquinha.chat') || null; } catch { return null; } })();
-function setChat(id) { chatId = id || null; try { if (chatId) localStorage.setItem('pitoquinha.chat', chatId); else localStorage.removeItem('pitoquinha.chat'); } catch {} }
+// Última conversa aberta: guardada por pessoa (cada conta volta para a sua).
+const chatKey = () => `pitoquinha.chat.${app.me?.id || 'local'}`;
+let chatId = null;
+function setChat(id) { chatId = id || null; try { if (chatId) localStorage.setItem(chatKey(), chatId); else localStorage.removeItem(chatKey()); } catch {} }
 
 function addMsg(role, text, { source, actions = false, subject = null, images = null } = {}) {
   const box = $('#transcript');
@@ -88,6 +91,7 @@ function welcome() {
 }
 
 async function restoreChat() {
+  try { chatId = localStorage.getItem(chatKey()) || null; } catch { chatId = null; }
   if (!chatId) { welcome(); return; }
   try {
     const c = await api.get(`/api/chats/${chatId}`);
@@ -267,7 +271,11 @@ function updateBanner() {
   const b = $('#banner');
   if (!serverReachable) { b.textContent = '⚠️ Sem conexão com a Pitoquinha. Ela está ligada no Termux?'; b.hidden = false; }
   else if (!navigator.onLine) { b.textContent = '📡 Sem internet: a IA não responde, mas Revisão, Plano e o banco de questões funcionam.'; b.hidden = false; }
-  else if (app.status && !app.status.llm?.configured && app.profile?.onboarded) { b.innerHTML = '🔑 Conecte a IA grátis em <a href="#" data-go="settings">Configurações</a> para conversar e criar questões.'; b.hidden = false; }
+  else if (app.status && !app.status.llm?.configured && app.profile?.onboarded) {
+    if (!app.me || app.me.role === 'admin') b.innerHTML = '🔑 Conecte a IA grátis em <a href="#" data-go="settings">Configurações</a> para conversar e criar questões.';
+    else b.textContent = '🔑 A IA ainda não foi ligada. Peça ao administrador da Pitoquinha para conectar as chaves grátis.';
+    b.hidden = false;
+  }
   else b.hidden = true;
 }
 async function refreshStatus() {
@@ -322,6 +330,12 @@ Object.assign(app, {
 });
 
 async function boot() {
+  // Cada pessoa entra na sua conta (uma vez só: fica conectada). Sem conta → tela de entrar/criar.
+  try {
+    const auth = await api.get('/api/auth');
+    if (!auth.me) { showAuth(); return; }
+    app.me = auth.me;
+  } catch (err) { serverReachable = false; updateBanner(); return; }
   try { applyServerSettings(await api.get('/api/settings')); } catch { serverReachable = false; }
   await Promise.all([refreshStatus(), refreshBadges(), loadCatalog().catch(() => null)]);
   applySettings(getSettings());
@@ -339,6 +353,7 @@ async function boot() {
     showOnboarding({ onDone: async () => { await refreshBadges(); await refreshStatus(); ensureStt(true); applySettings(getSettings()); go('home'); newChat(); } });
   }
 }
+window.addEventListener('pito:login', () => { if (!document.getElementById('onboarding').hidden) return; showAuth(); });
 window.addEventListener('online', () => { refreshStatus(); toast('Internet de volta. ✨'); });
 window.addEventListener('offline', updateBanner);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { refreshStatus(); refreshBadges(); } });

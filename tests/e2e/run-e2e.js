@@ -21,11 +21,11 @@ const procs = [];
 const start = (args, env = {}) => { const p = spawn(process.execPath, args, { cwd: ROOT, env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'pipe'] }); procs.push(p); return p; };
 const waitUrl = async (url) => { for (let i = 0; i < 60; i++) { try { if ((await fetch(url)).status < 500) return; } catch {} await new Promise((r) => setTimeout(r, 200)); } throw new Error(`não subiu: ${url}`); };
 
-let step = 0; let failed = 0;
+let step = 0; let failed = 0; let p = null;
 async function check(name, fn) {
   step++;
   try { await fn(); console.log(`  ✓ ${step}. ${name}`); }
-  catch (err) { failed++; console.log(`  ✗ ${step}. ${name}\n      ${err.message.split('\n')[0]}`); }
+  catch (err) { failed++; console.log(`  ✗ ${step}. ${name}\n      ${err.message.split('\n')[0]}`); await p?.screenshot({ path: path.join(shots, `falha-${step}.png`) }).catch(() => {}); }
 }
 const ok = (cond, msg) => { if (!cond) throw new Error(msg); };
 
@@ -36,10 +36,11 @@ await waitUrl(`http://127.0.0.1:${PORT}/api/health`);
 
 const browser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
 const ctx = await browser.newContext({ ...devices['Pixel 7'], permissions: ['microphone', 'camera'] });
-const p = await ctx.newPage();
+p = await ctx.newPage();
 const errors = [];
 p.on('pageerror', (e) => errors.push(e.message));
-p.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+p.on('console', (m) => { if (m.type() === 'error') errors.push(`${m.text()} ${m.location()?.url || ''}`); });
+p.on('response', (r) => { if (r.status() >= 400) errors.push(`HTTP ${r.status()} ${r.url()}`); });
 const shot = (n) => p.screenshot({ path: path.join(shots, `${n}.png`) });
 const B = `http://localhost:${PORT}`;
 const text = (sel) => p.locator(sel).innerText();
@@ -47,7 +48,12 @@ const text = (sel) => p.locator(sel).innerText();
 console.log('\nPitoquinha — teste de ponta a ponta (IA simulada)\n');
 try {
   await p.goto(`${B}/`);
-  await check('primeiro acesso mostra as boas-vindas com o logo', async () => { await p.waitForSelector('#onboarding:not([hidden]) #ob-name'); ok(await p.locator('.ob-logo').isVisible(), 'sem logo'); await shot('01-boas-vindas'); });
+  await check('primeira vez no aparelho: criar a conta do administrador', async () => {
+    await p.waitForSelector('#au-name'); await shot('00-conta-admin');
+    await p.fill('#au-name', 'João'); await p.fill('#au-pin', '1234'); await p.fill('#au-pin2', '1234'); await p.click('#au-go');
+    await p.waitForURL(`${B}/`); await p.waitForSelector('#onboarding:not([hidden]) #ob-name');
+  });
+  await check('primeiro acesso mostra as boas-vindas com o logo', async () => { ok(await p.locator('.ob-logo').isVisible(), 'sem logo'); await shot('01-boas-vindas'); });
   await check('nome e objetivo (Medicina já marcada)', async () => {
     await p.fill('#ob-name', 'Helena'); await p.click('#ob-next');
     await p.waitForSelector('[data-track="medicina"].on'); await shot('02-objetivo'); await p.click('#ob-next');
@@ -110,14 +116,14 @@ try {
   });
   await check('sessão de estudo: cronômetro, avaliação + teste rápido → salva', async () => {
     await p.click('.nav [data-go="home"]'); await p.waitForSelector('.pblock');
-    await p.locator('.pblock').nth(1).click(); await p.waitForSelector('#session:not([hidden]) .ring');
+    await p.locator('.pblock').filter({ hasNotText: /Simulado|Revisão|Redação/ }).first().click(); await p.waitForSelector('#session:not([hidden]) .ring');
     await shot('06-sessao');
     await p.click('#ss-play'); await p.waitForTimeout(1200); await p.click('#ss-end');
     await p.click('[data-r="5"]'); await p.click('#ss-quiz-go');
     for (let i = 0; i < 3; i++) { await p.click('#ss-quiz-box .opt[data-l="A"]'); await p.click('#qq-next'); }
     await p.click('#ss-save'); await p.waitForSelector('#session[hidden]', { state: 'attached' });
-    const r = await (await fetch(`${B}/api/methods`)).json();
-    ok(r.totalSessions === 1, `sessões avaliadas: ${r.totalSessions}`);
+    const n = await p.evaluate(async () => (await (await fetch('/api/methods')).json()).totalSessions);
+    ok(n === 1, `sessões avaliadas: ${n}`);
   });
   for (const [v, sel] of [['plan', '.day'], ['methods', '.method'], ['progress', '.week'], ['settings', '#pf-save'], ['essay', '#e-text']]) {
     await check(`tela ${v}`, async () => { await p.click('.nav [data-go="more"]'); await p.click(`#view-more [data-go="${v}"]`); await p.waitForSelector(sel); await shot(`07-${v}`); });
@@ -133,6 +139,38 @@ try {
     await p.click('.nav [data-go="chat"]');
     await p.fill('#chat-input', 'me lembra de revisar genética amanhã às 19h'); await p.click('#send-btn');
     await p.waitForFunction(() => [...document.querySelectorAll('.msg.pito')].some((m) => /Vou te lembrar amanhã/.test(m.textContent)));
+  });
+  await check('fechar e abrir de novo: continua logado e NÃO repete as perguntas', async () => {
+    await p.reload(); await p.waitForSelector('#streak'); await p.waitForTimeout(1200);
+    ok(await p.locator('#onboarding').isHidden(), 'perguntou de novo ou pediu para entrar');
+    await p.click('.nav [data-go="home"]'); await p.waitForFunction(() => /Helena/.test(document.querySelector('.hero h2')?.textContent || ''));
+  });
+  await check('outra pessoa: cria a conta dela, sem a etapa das chaves', async () => {
+    await p.click('[data-go="settings"]'); await p.waitForSelector('#acc-out');
+    ok(await p.locator('#ppl-list').count() === 1 && await p.locator('#groq-key').count() === 1, 'admin deveria ver chaves e pessoas');
+    await p.click('#acc-out'); await p.waitForSelector('#au-new'); await p.click('#au-new');
+    await p.fill('#au-name', 'Maria'); await p.fill('#au-pin', '5678'); await p.fill('#au-pin2', '5678'); await p.click('#au-go');
+    await p.waitForSelector('#onboarding:not([hidden]) #ob-name');
+    ok((await p.inputValue('#ob-name')) === 'Maria', 'nome não veio da conta');
+    await p.click('#ob-next'); await p.waitForSelector('#pf-main'); ok((await p.inputValue('#pf-main')) === 'ufpi', 'UFPI não é a principal');
+    await p.click('#ob-next'); await p.click('#ob-skip');
+    await p.waitForSelector('#ob-go'); ok(await p.locator('#groq-key').count() === 0, 'estudante viu as chaves');
+    await p.click('#ob-go'); await p.waitForSelector('.hero h2');
+    await p.click('[data-go="settings"]'); await p.waitForSelector('#acc-out');
+    ok(await p.locator('#groq-key').count() === 0 && await p.locator('#ppl-list').count() === 0, 'estudante vê área do administrador');
+    await shot('09-config-estudante');
+  });
+  await check('Maria não vê nada da Helena (flashcards, sessões)', async () => {
+    const r = await p.evaluate(async () => (await (await fetch('/api/methods')).json()).totalSessions);
+    ok(r === 0, `Maria viu ${r} sessões`);
+  });
+  await check('voltar para a conta do administrador: tudo dele continua lá', async () => {
+    await p.click('#acc-out'); await p.waitForSelector('#au-name');
+    await p.fill('#au-name', 'joão'); await p.fill('#au-pin', '1234'); await p.click('#au-go');
+    await p.waitForTimeout(1500); ok(await p.locator('#onboarding').isHidden(), 'perguntou de novo');
+    await p.click('.nav [data-go="home"]'); await p.waitForFunction(() => /Helena/.test(document.querySelector('.hero h2')?.textContent || ''));
+    const n = await p.evaluate(async () => (await (await fetch('/api/methods')).json()).totalSessions);
+    ok(n === 1, `a sessão do administrador sumiu (${n})`);
   });
   await check('nenhum erro de JavaScript na página', async () => { ok(!errors.length, errors.join(' | ')); });
 } finally {

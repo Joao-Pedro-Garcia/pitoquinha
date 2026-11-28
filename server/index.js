@@ -23,6 +23,8 @@ const tts = await import('./modules/voice/tts.js');
 const vision = await import('./brain/vision.js');
 const study = await import('./study/routes.js');
 const jarvisKeys = await import('./core/jarvis-keys.js');
+const users = await import('./core/users.js');
+const { runAs, currentUserId } = await import('./core/context.js');
 
 const VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
 const { internetStatus } = await import('./core/http-client.js');
@@ -93,7 +95,8 @@ function rateLimited(ip, key, max, windowMs = 60000) {
 export function sameOrigin(req) {
   const origin = req.headers.origin;
   if (!origin) return true; // apps/curl/mesma origem em GET
-  try { return new URL(origin).host === req.headers.host; } catch { return false; }
+  // Pelo link do túnel (scripts/online.sh) o endereço público pode vir em X-Forwarded-Host.
+  try { const h = new URL(origin).host; return h === req.headers.host || (!!req.headers['x-forwarded-host'] && h === req.headers['x-forwarded-host']); } catch { return false; }
 }
 
 function authorized(req, url) {
@@ -132,12 +135,56 @@ async function runInput(body, onToken = null, media = null) {
   return { ...out, chatId, chatTitle: chat?.title || null };
 }
 
-const sseClients = new Set();
+// Eventos em tempo real: o que acontece "como" uma pessoa (ex.: lembrete dela) só vai para ela.
+const sseClients = new Set(); // { res, userId }
 bus.on('*', (evt) => {
+  const owner = currentUserId();
   const data = `data: ${JSON.stringify(evt)}\n\n`;
-  for (const res of sseClients) res.write(data);
+  for (const c of sseClients) if (!owner || c.userId === owner) c.res.write(data);
 });
-setInterval(() => { for (const res of sseClients) res.write(': ping\n\n'); }, 25000).unref();
+setInterval(() => { for (const c of sseClients) c.res.write(': ping\n\n'); }, 25000).unref();
+
+// Só o administrador (quem instalou) mexe nas chaves da IA, nas contas e nos backups.
+const ADMIN_ONLY = /^(\/api\/ai\/|\/api\/admin\/|\/api\/backups|\/api\/logs$)/;
+const isHttps = (req) => req.socket.encrypted || String(req.headers['x-forwarded-proto'] || '').includes('https');
+
+/** Entrar, criar conta, sair. Devolve true se tratou a rota. */
+async function authRoutes(req, res, url, route, ip) {
+  const withCookie = (status, body, token) => send(res, status, body, { 'Set-Cookie': token ? users.sessionCookie(token, { secure: isHttps(req) }) : users.clearCookie() });
+  switch (route) {
+    case 'GET /api/auth': {
+      const me = users.userFromToken(users.tokenFromRequest(req));
+      return send(res, 200, { hasUsers: users.hasUsers(), signupAllowed: users.signupAllowed(), me: users.publicUser(me) }), true;
+    }
+    case 'POST /api/auth/register': {
+      if (rateLimited(ip, 'auth-new', 10)) return send(res, 429, { error: 'Muitas tentativas. Aguarde um minuto.' }), true;
+      const body = await readBody(req);
+      try { const r = users.register(body.name, body.pin); return withCookie(201, { user: r.user }, r.token), true; } catch (err) { return send(res, err.status || 400, { error: err.message }), true; }
+    }
+    case 'POST /api/auth/login': {
+      if (rateLimited(ip, 'auth-login', 20)) return send(res, 429, { error: 'Muitas tentativas. Aguarde um minuto.' }), true;
+      const body = await readBody(req);
+      try { const r = users.login(String(body.name || ''), body.pin); return withCookie(200, { user: r.user }, r.token), true; } catch (err) { return send(res, err.status || 400, { error: err.message }), true; }
+    }
+    case 'POST /api/auth/logout': users.logout(users.tokenFromRequest(req)); return withCookie(200, { ok: true }, null), true;
+    default: return false;
+  }
+}
+
+/** Administrador: ver contas, nova senha, apagar, abrir/fechar cadastros. */
+async function adminRoutes(req, res, url, route, me) {
+  if (route === 'GET /api/admin/users') return send(res, 200, { users: users.listUsers(), signupAllowed: users.signupAllowed() }), true;
+  if (route === 'PUT /api/admin/signup') return send(res, 200, { signupAllowed: users.setSignup((await readBody(req)).allow) }), true;
+  let m;
+  if ((m = url.pathname.match(/^\/api\/admin\/users\/([0-9a-f-]{36})\/pin$/)) && req.method === 'POST') {
+    try { return send(res, 200, users.resetPin(m[1], (await readBody(req)).pin)), true; } catch (err) { return send(res, err.status || 400, { error: err.message }), true; }
+  }
+  if ((m = url.pathname.match(/^\/api\/admin\/users\/([0-9a-f-]{36})$/)) && req.method === 'DELETE') {
+    if (url.searchParams.get('confirm') !== 'true') return send(res, 400, { error: 'Confirmação necessária' }), true;
+    try { users.removeUser(m[1], me.id); return send(res, 200, { ok: true }), true; } catch (err) { return send(res, err.status || 400, { error: err.message }), true; }
+  }
+  return false;
+}
 
 const CLIENT_LOG_CATEGORIES = new Set(['ouvido', 'voz', 'permissoes', 'interface', 'erro-cliente', 'cerebro', 'notificacoes', 'pwa', 'estudo', 'camera']);
 
@@ -151,11 +198,22 @@ async function api(req, res, url) {
     return send(res, 403, { error: 'Origem não permitida' });
   }
   if (!authorized(req, url)) { log.warn('seguranca', 'Token de acesso inválido'); return send(res, 401, { error: 'Token de acesso inválido' }); }
+  if (url.pathname.startsWith('/api/auth')) { if (await authRoutes(req, res, url, route, ip)) return undefined; }
 
+  // Depois que existe a primeira conta, tudo exige estar logado (cada pessoa só vê o que é dela).
+  // Sem nenhuma conta ainda (instalação antiga ou testes), funciona como antes, com os dados em data/.
+  const me = users.userFromToken(users.tokenFromRequest(req));
+  if (users.hasUsers() && !me) return send(res, 401, { error: 'Entre na sua conta.', code: 'LOGIN' });
+  if (me && ADMIN_ONLY.test(url.pathname) && me.role !== 'admin') return send(res, 403, { error: 'Só o administrador pode mexer nisso.' });
+  if (me && url.pathname.startsWith('/api/admin/')) { if (await adminRoutes(req, res, url, route, me)) return undefined; return send(res, 404, { error: 'Rota não encontrada' }); }
+  return me ? runAs(me.id, () => userApi(req, res, url, route, ip, me)) : userApi(req, res, url, route, ip, null);
+}
+
+async function userApi(req, res, url, route, ip, me) {
   switch (route) {
     case 'GET /api/status': {
       const ai = llm.status();
-      return send(res, 200, { llm: ai, vision: { ready: vision.visionReady(), gemini: gemini.configured(), groq: groq.groqProvider.configured() }, stt: groq.sttAvailable(), settings: getSettings(), personality: getPersonality(), recentCommands: getRecentCommands(), version: VERSION, serverTime: new Date().toISOString(), timezone: process.env.PITOQUINHA_TIMEZONE || 'America/Fortaleza' });
+      return send(res, 200, { me: users.publicUser(me), llm: ai, vision: { ready: vision.visionReady(), gemini: gemini.configured(), groq: groq.groqProvider.configured() }, stt: groq.sttAvailable(), settings: getSettings(), personality: getPersonality(), recentCommands: getRecentCommands(), version: VERSION, serverTime: new Date().toISOString(), timezone: process.env.PITOQUINHA_TIMEZONE || 'America/Fortaleza' });
     }
     case 'POST /api/input': {
       if (rateLimited(ip, 'input', 40)) return send(res, 429, { error: 'Muitas requisições. Aguarde um instante.' });
@@ -191,8 +249,9 @@ async function api(req, res, url) {
     case 'GET /api/events': {
       res.writeHead(200, { ...SECURITY_HEADERS, 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
       res.write(': conectado\n\n');
-      sseClients.add(res);
-      req.on('close', () => sseClients.delete(res));
+      const client = { res, userId: me?.id || null };
+      sseClients.add(client);
+      req.on('close', () => sseClients.delete(client));
       return undefined;
     }
 
@@ -380,7 +439,13 @@ export function createServer() {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(ROOT, 'server', 'index.js')) {
   const { server, protocol } = createServer();
-  tasks.startScheduler(Number(process.env.PITOQUINHA_REMINDER_INTERVAL_MS) || 20000);
+  // Lembretes: confere os de cada pessoa (cada uma com os seus).
+  setInterval(() => {
+    try {
+      if (!users.hasUsers()) tasks.checkDue();
+      else for (const u of users.listUsers()) runAs(u.id, () => tasks.checkDue());
+    } catch (err) { log.error('tarefas', err.message); }
+  }, Number(process.env.PITOQUINHA_REMINDER_INTERVAL_MS) || 20000).unref();
   backups.startDailyBackup();
   server.on('error', (err) => {
     if (err.code === 'EADDRINUSE') {

@@ -10,15 +10,18 @@ export async function request(method, url, body, { timeout = 30000 } = {}) {
     const res = await fetch(url, {
       method,
       headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), ...(token() ? { 'X-Pitoquinha-Token': token() } : {}) },
+      credentials: 'same-origin',
       body: body ? JSON.stringify(body) : undefined,
       signal: ctrl.signal,
     });
-    if (res.status === 401) {
+    if (res.status === 204) return null;
+    const data = await res.json().catch(() => ({}));
+    // Sessão acabou (ou ninguém entrou ainda): a tela de entrar aparece.
+    if (res.status === 401 && data.code === 'LOGIN') { window.dispatchEvent(new CustomEvent('pito:login')); throw Object.assign(new Error('Entre na sua conta.'), { status: 401, login: true }); }
+    if (res.status === 401 && /token/i.test(data.error || '')) {
       const t = window.prompt('Esta Pitoquinha exige um token de acesso. Digite o token:');
       if (t) { setToken(t.trim()); return request(method, url, body, { timeout }); }
     }
-    if (res.status === 204) return null;
-    const data = await res.json().catch(() => ({}));
     if (!res.ok) throw Object.assign(new Error(data.error || `Erro ${res.status}`), { status: res.status });
     return data;
   } catch (err) {

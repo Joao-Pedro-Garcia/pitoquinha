@@ -32,8 +32,10 @@ export function profileForm(p, c, { compact = false } = {}) {
     ${compact ? '' : `<label class="field">Nome da IA<input class="input" id="pf-ai" maxlength="30" value="${esc(p.aiName)}"></label>`}
     <div class="field"><span>Curso que você quer</span><div class="track-grid">${Object.entries(c.tracks).map(([id, t]) => `<button type="button" class="track ${id === 'medicina' ? 'main' : ''} ${p.track === id ? 'on' : ''}" data-track="${id}"><span>${t.emoji}</span><span><b>${esc(t.name)}</b>${id === 'medicina' ? `<br><small class="muted">${esc(t.hint)}</small>` : ''}</span></button>`).join('')}</div></div>
     <label class="field" id="pf-custom-wrap" ${p.track === 'outro' ? '' : 'hidden'}>Qual curso?<input class="input" id="pf-custom" maxlength="50" value="${esc(p.customCourse)}"></label>
-    <div class="field"><span>Onde quer passar</span><div class="chips">${c.targets.map((t) => `<button type="button" class="chip ${p.targets.includes(t.id) ? 'on' : ''}" data-target="${t.id}" title="${esc(t.info)}">${esc(t.name)}</button>`).join('')}</div>
-      <input class="input" id="pf-other" maxlength="120" value="${esc(p.otherTargets)}" placeholder="Outras (ex.: UFC, UFPE…)"></div>
+    <label class="field">⭐ Prova mais importante<select class="input" id="pf-main">${c.targets.map((t) => `<option value="${t.id}" ${p.mainTarget === t.id ? 'selected' : ''}>${esc(t.name)}${t.state ? ` (${esc(t.state)})` : ''}</option>`).join('')}</select></label>
+    <div class="field"><span>Outras onde quer tentar</span>
+      ${[['nacional', ''], ['federal', 'Federais'], ['estadual', 'Estaduais']].map(([g, label]) => `${label ? `<small class="muted">${label}</small>` : ''}<div class="chips">${c.targets.filter((t) => t.group === g).map((t) => `<button type="button" class="chip ${p.targets.includes(t.id) ? 'on' : ''}" data-target="${t.id}" title="${esc(t.info)}">${esc(t.name)}</button>`).join('')}</div>`).join('')}
+      <input class="input" id="pf-other" maxlength="120" value="${esc(p.otherTargets)}" placeholder="Outras (digite)"></div>
     <div class="grid2">
       <label class="field">Data da prova<input class="input" type="date" id="pf-date" value="${esc(p.examDate)}"></label>
       <label class="field">Horas por dia<select class="input" id="pf-hours">${[1, 1.5, 2, 3, 4, 5, 6, 8, 10].map((h) => `<option value="${h}" ${Number(p.hoursPerDay) === h ? 'selected' : ''}>${String(h).replace('.', ',')} h</option>`).join('')}</select></label>
@@ -54,7 +56,7 @@ export function readProfileForm(root) {
   const v = (id) => root.querySelector(id)?.value;
   const out = {
     studentName: v('#pf-name'), track: root.querySelector('[data-track].on')?.dataset.track || 'medicina', customCourse: v('#pf-custom') || '',
-    targets: [...root.querySelectorAll('[data-target].on')].map((b) => b.dataset.target), otherTargets: v('#pf-other') || '',
+    targets: [...root.querySelectorAll('[data-target].on')].map((b) => b.dataset.target), mainTarget: v('#pf-main'), otherTargets: v('#pf-other') || '',
     examDate: v('#pf-date') || '', hoursPerDay: Number(v('#pf-hours')), studyDays: [...root.querySelectorAll('[data-day].on')].map((b) => Number(b.dataset.day)),
     language: v('#pf-lang'), level: v('#pf-level'),
   };
@@ -106,13 +108,16 @@ export async function renderSettings(el) {
   await loadCatalog();
   el.innerHTML = loadingHTML();
   const c = cat();
-  const [p, s, aiHTML] = await Promise.all([api.get('/api/profile'), Promise.resolve(getSettings()), aiBlockHTML()]);
+  const admin = !app.me || app.me.role === 'admin';
+  const [p, s, aiHTML] = await Promise.all([api.get('/api/profile'), Promise.resolve(getSettings()), admin ? aiBlockHTML() : Promise.resolve('')]);
   await waitVoices(800).catch(() => {});
   const voices = listVoices('pt');
   el.innerHTML = `
     <div class="view-title"><h2>⚙️ Configurações</h2></div>
     <div class="card"><h3>👩‍🎓 Perfil</h3>${profileForm(p, c)}<button class="btn block" type="button" id="pf-save" style="margin-top:12px">Salvar perfil</button></div>
-    <div class="card"><h3>🧠 Inteligência (grátis)</h3>${aiHTML}</div>
+    ${app.me ? `<div class="card"><h3>🔐 Minha conta</h3><p style="margin-top:0">Você entrou como <b>${esc(app.me.name)}</b>${admin ? ' (administrador)' : ''}. Tudo seu fica salvo nesta conta.</p><button class="btn small ghost" type="button" id="acc-out">Sair da conta</button></div>` : ''}
+    ${admin ? `<div class="card"><h3>🧠 Inteligência (grátis) <span class="pill warn">só administrador</span></h3>${aiHTML}</div>` : ''}
+    ${admin && app.me ? '<div class="card"><h3>👥 Pessoas <span class="pill warn">só administrador</span></h3><div class="list" id="ppl-list"></div><label class="row" style="margin-top:10px"><input type="checkbox" id="ppl-signup"> Deixar pessoas novas criarem conta</label></div>' : ''}
     <div class="card"><h3>🎙️ Voz e microfone</h3>
       <label class="field">Falar as respostas<select class="input" data-k="voice.autoSpeak">${[['voz', 'Só quando eu falar pelo microfone'], ['sempre', 'Sempre'], ['nunca', 'Nunca (só na tela)']].map(([v, l]) => `<option value="${v}" ${s.voice.autoSpeak === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <label class="field" style="margin-top:10px">Voz<select class="input" data-k="voice.voiceName"><option value="">Automática</option>${voices.map((v) => `<option ${s.voice.voiceName === v.name ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select></label>
@@ -137,13 +142,28 @@ export async function renderSettings(el) {
     <div class="card"><h3>⏰ Lembretes</h3><p class="small muted" style="margin-top:0">Diga na conversa: “me lembra de revisar genética amanhã às 19h”.</p><div class="list" id="t-list"></div>
       <p class="small" id="n-state"></p><button class="btn small ghost" type="button" id="n-ask">Permitir notificações</button></div>
     <div class="card"><h3>🧠 O que eu sei sobre você</h3><div class="list" id="mem-list"></div><label class="row" style="margin-top:10px"><input type="checkbox" data-k="privacy.autoMemory" ${s.privacy.autoMemory ? 'checked' : ''}> Aprender sozinha com as conversas</label></div>
-    <div class="card"><h3>💾 Backup</h3><p class="small muted" style="margin-top:0">Todo dia eu guardo uma cópia do seu progresso (sem as chaves). Com <code>termux-setup-storage</code>, a cópia vai também para Documentos/PITOQUINHA-backups.</p><div class="list" id="b-list"></div><button class="btn small ghost" type="button" id="b-now" style="margin-top:8px">Fazer backup agora</button></div>
+    ${admin ? `<div class="card"><h3>💾 Backup</h3><p class="small muted" style="margin-top:0">Todo dia eu guardo uma cópia do seu progresso (sem as chaves). Com <code>termux-setup-storage</code>, a cópia vai também para Documentos/PITOQUINHA-backups.</p><div class="list" id="b-list"></div><button class="btn small ghost" type="button" id="b-now" style="margin-top:8px">Fazer backup agora</button></div>` : ''}
     <p class="small muted" style="text-align:center">Pitoquinha v${esc(app.status?.version || '')} · feita com a mesma tecnologia do JARVIS 💚</p>`;
   bindProfileForm(el);
   el.querySelector('#pf-save').onclick = async () => {
     try { app.profile = await api.put('/api/profile', readProfileForm(el)); applyLook(getSettings(), app.profile); toast('Perfil salvo! O plano foi ajustado. ✨'); app.refreshBadges(); } catch (err) { toast(err.message); }
   };
-  bindAiBlock(el, () => { app.refreshStatus(); app.ensureStt(true); });
+  if (admin) bindAiBlock(el, () => { app.refreshStatus(); app.ensureStt(true); });
+  el.querySelector('#acc-out')?.addEventListener('click', async () => { await api.post('/api/auth/logout').catch(() => {}); location.reload(); });
+  const drawPeople = async () => {
+    const box = el.querySelector('#ppl-list'); if (!box) return;
+    const r = await api.get('/api/admin/users');
+    el.querySelector('#ppl-signup').checked = r.signupAllowed;
+    box.innerHTML = r.users.map((u) => `<div class="list-item"><div><b>${esc(u.name)}${u.role === 'admin' ? ' ⭐' : ''}</b><small>${u.lastLoginAt ? `entrou ${new Date(u.lastLoginAt).toLocaleDateString('pt-BR')}` : `criada ${new Date(u.createdAt).toLocaleDateString('pt-BR')}`}</small></div>${u.role === 'admin' ? '' : `<span class="row"><button class="btn small ghost" type="button" data-pin="${esc(u.id)}">Nova senha</button><button class="icon-btn" type="button" data-rm="${esc(u.id)}" aria-label="Apagar conta de ${esc(u.name)}">🗑️</button></span>`}</div>`).join('');
+    box.querySelectorAll('[data-pin]').forEach((b) => b.addEventListener('click', async () => {
+      const pin = window.prompt('Nova senha (4 a 8 números) para esta pessoa:');
+      if (!pin) return;
+      try { await api.post(`/api/admin/users/${b.dataset.pin}/pin`, { pin }); toast('Senha trocada. Avise a pessoa. 🔑'); } catch (err) { toast(err.message); }
+    }));
+    box.querySelectorAll('[data-rm]').forEach((b) => confirmButton(b, async () => { try { await api.del(`/api/admin/users/${b.dataset.rm}?confirm=true`); toast('Conta apagada (os dados ficaram guardados no backup).'); drawPeople(); } catch (err) { toast(err.message); } }, 'Apagar?'));
+  };
+  drawPeople().catch(() => {});
+  el.querySelector('#ppl-signup')?.addEventListener('change', async (e) => { await api.put('/api/admin/signup', { allow: e.target.checked }); toast(e.target.checked ? 'Novas contas liberadas.' : 'Novas contas fechadas.'); });
   el.querySelectorAll('[data-k]').forEach((inp) => inp.addEventListener('change', async () => {
     const [a, b] = inp.dataset.k.split('.');
     let v = inp.type === 'checkbox' ? inp.checked : inp.value;
@@ -175,6 +195,6 @@ export async function renderSettings(el) {
     el.querySelector('#b-list').innerHTML = r.backups.slice(0, 5).map((b) => `<div class="list-item"><div><b>${esc(b.name)}</b><small>${Math.round(b.bytes / 1024)} KB</small></div><button class="btn small ghost" type="button" data-restore="${esc(b.name)}">Restaurar</button></div>`).join('') || '<p class="muted small">Nenhum backup ainda.</p>';
     el.querySelectorAll('[data-restore]').forEach((b) => confirmButton(b, async () => { try { await api.post(`/api/backups/restore?confirm=true`, { name: b.dataset.restore }); toast('Backup restaurado. Recarregando…'); setTimeout(() => location.reload(), 1200); } catch (err) { toast(err.message); } }, 'Tem certeza?'));
   };
-  drawBackups().catch(() => {});
-  el.querySelector('#b-now').onclick = async () => { await api.post('/api/backups'); toast('Backup feito! 💾'); drawBackups(); };
+  if (admin) drawBackups().catch(() => {});
+  if (admin) el.querySelector('#b-now').onclick = async () => { await api.post('/api/backups'); toast('Backup feito! 💾'); drawBackups(); };
 }

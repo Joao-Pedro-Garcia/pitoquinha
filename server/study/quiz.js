@@ -8,7 +8,7 @@ import { SUBJECTS, validSubject, subjectsOfArea, AREAS } from './catalog.js';
 import { BANK } from './bank.js';
 import { askJSON } from './ai.js';
 import * as learner from './learner.js';
-import { getProfile, courseName } from './profile.js';
+import { getProfile, courseName, mainTargetName } from './profile.js';
 
 const FILE = 'questions';
 const db = () => load(FILE, { items: [], errors: [] });
@@ -81,7 +81,7 @@ function fromBank({ subject, area, n }) {
 
 const SYSTEM = (p) => [
   'Você é uma professora experiente que elabora questões INÉDITAS no estilo do ENEM para uma estudante que quer passar em',
-  `${courseName(p)} numa universidade pública (${p.targets.includes('uema') ? 'ENEM/SISU e PAES-UEMA' : 'ENEM/SISU'}).`,
+  `${courseName(p)} numa universidade pública (prova principal: ${mainTargetName(p)}).`,
   'Padrão ENEM: texto-base contextualizado (situação do cotidiano, notícia, experimento, gráfico descrito em palavras, trecho literário),',
   'comando claro e 5 alternativas plausíveis, só UMA correta. Distratores devem refletir erros comuns de raciocínio.',
   'NÃO copie questões reais nem diga que é de um ano específico do ENEM. Conteúdo correto e revisado: confira as contas antes de responder.',

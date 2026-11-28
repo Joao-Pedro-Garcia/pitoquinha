@@ -2,16 +2,27 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { DATA_DIR } from './paths.js';
+import { currentUserId } from './context.js';
 
 const cache = new Map();
 
+/**
+ * Arquivos de CADA PESSOA (perfil, progresso, flashcards, conversas…): ficam em
+ * data/users/<id>/. Os do aparelho (chaves da IA, contas) ficam em data/.
+ * Sem pessoa logada (testes, versão antiga) usa data/ direto.
+ */
+export const USER_FILES = new Set(['profile', 'learner', 'flashcards', 'questions', 'essays', 'plan', 'memory', 'chats', 'conversations', 'personality', 'settings']);
+export const userDir = (id) => path.join(DATA_DIR, 'users', id);
+
 export function filePath(name) {
-  return path.join(DATA_DIR, name.endsWith('.json') ? name : `${name}.json`);
+  const base = name.endsWith('.json') ? name.slice(0, -5) : name;
+  const uid = currentUserId();
+  return path.join(uid && USER_FILES.has(base) ? userDir(uid) : DATA_DIR, `${base}.json`);
 }
 
 export function load(name, fallback) {
-  if (cache.has(name)) return cache.get(name);
   const p = filePath(name);
+  if (cache.has(p)) return cache.get(p);
   let value = structuredClone(fallback);
   try {
     if (fs.existsSync(p)) value = { ...structuredClone(fallback), ...JSON.parse(fs.readFileSync(p, 'utf8')) };
@@ -20,13 +31,13 @@ export function load(name, fallback) {
     try { fs.copyFileSync(p, `${p}.corrupt-${Date.now()}`); } catch {}
   }
   if (Array.isArray(fallback)) value = Array.isArray(value) ? value : structuredClone(fallback);
-  cache.set(name, value);
+  cache.set(p, value);
   return value;
 }
 
 export function save(name, value) {
-  cache.set(name, value);
   const p = filePath(name);
+  cache.set(p, value);
   fs.mkdirSync(path.dirname(p), { recursive: true });
   const tmp = `${p}.${process.pid}.tmp`;
   fs.writeFileSync(tmp, JSON.stringify(value, null, 2));

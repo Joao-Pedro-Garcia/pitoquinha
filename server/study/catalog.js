@@ -70,14 +70,33 @@ export const TRACKS = {
   outro: { name: 'Outro curso', emoji: '🎓', theme: 'neutro', emphasis: { natureza: 2, matematica: 2, linguagens: 2, humanas: 2, redacao: 2 }, hint: 'Todas as áreas com o mesmo peso (ajuste depois).' },
 };
 
-/** Universidades/processos mais lembrados (a estudante pode digitar outros). Sem notas de corte: elas mudam todo ano. */
+/**
+ * Universidades e processos (a estudante marca quantos quiser e escolhe a PRINCIPAL).
+ * Sem notas de corte nem regras fixas: elas mudam todo ano — a Pitoquinha sempre manda conferir o edital.
+ * `group`: federal | estadual | nacional.
+ */
 export const TARGETS = [
-  { id: 'enem', name: 'ENEM / SISU', info: 'A nota do ENEM é usada no SISU pelas federais (ex.: UFPI, UFMA).' },
-  { id: 'ufpi', name: 'UFPI', info: 'Universidade Federal do Piauí — entrada pelo SISU (ENEM). Confira o edital do ano.' },
-  { id: 'ufma', name: 'UFMA', info: 'Universidade Federal do Maranhão — entrada pelo SISU (ENEM). Confira o edital do ano.' },
-  { id: 'uema', name: 'UEMA (PAES)', info: 'Universidade Estadual do Maranhão — tem vestibular próprio (PAES). Confira o edital do ano.' },
-  { id: 'uespi', name: 'UESPI', info: 'Universidade Estadual do Piauí — confira no edital como é a seleção do ano.' },
+  { id: 'enem', name: 'ENEM / SISU', group: 'nacional', state: '', info: 'A nota do ENEM é usada no SISU pela maioria das federais.' },
+  { id: 'ufpi', name: 'UFPI', group: 'federal', state: 'PI', medicine: true, info: 'Universidade Federal do Piauí (Teresina e campi). Confira no edital do ano como é a seleção para Medicina.' },
+  { id: 'ufdpar', name: 'UFDPar', group: 'federal', state: 'PI', medicine: true, info: 'Universidade Federal do Delta do Parnaíba (Parnaíba-PI).' },
+  { id: 'ufma', name: 'UFMA', group: 'federal', state: 'MA', medicine: true, info: 'Universidade Federal do Maranhão (São Luís, Imperatriz, Pinheiro).' },
+  { id: 'ufc', name: 'UFC', group: 'federal', state: 'CE', medicine: true, info: 'Universidade Federal do Ceará.' },
+  { id: 'ufca', name: 'UFCA', group: 'federal', state: 'CE', medicine: true, info: 'Universidade Federal do Cariri.' },
+  { id: 'ufpe', name: 'UFPE', group: 'federal', state: 'PE', medicine: true, info: 'Universidade Federal de Pernambuco.' },
+  { id: 'univasf', name: 'UNIVASF', group: 'federal', state: 'PE/BA', medicine: true, info: 'Universidade Federal do Vale do São Francisco.' },
+  { id: 'ufrn', name: 'UFRN', group: 'federal', state: 'RN', medicine: true, info: 'Universidade Federal do Rio Grande do Norte.' },
+  { id: 'ufpb', name: 'UFPB', group: 'federal', state: 'PB', medicine: true, info: 'Universidade Federal da Paraíba.' },
+  { id: 'ufcg', name: 'UFCG', group: 'federal', state: 'PB', medicine: true, info: 'Universidade Federal de Campina Grande.' },
+  { id: 'ufal', name: 'UFAL', group: 'federal', state: 'AL', medicine: true, info: 'Universidade Federal de Alagoas.' },
+  { id: 'ufs', name: 'UFS', group: 'federal', state: 'SE', medicine: true, info: 'Universidade Federal de Sergipe.' },
+  { id: 'ufba', name: 'UFBA', group: 'federal', state: 'BA', medicine: true, info: 'Universidade Federal da Bahia.' },
+  { id: 'ufpa', name: 'UFPA', group: 'federal', state: 'PA', medicine: true, info: 'Universidade Federal do Pará.' },
+  { id: 'uft', name: 'UFT / UFNT', group: 'federal', state: 'TO', medicine: true, info: 'Universidade Federal do Tocantins e Universidade Federal do Norte do Tocantins.' },
+  { id: 'unb', name: 'UnB', group: 'federal', state: 'DF', medicine: true, info: 'Universidade de Brasília (tem também o PAS, seriado).' },
+  { id: 'uema', name: 'UEMA (PAES)', group: 'estadual', state: 'MA', info: 'Universidade Estadual do Maranhão — vestibular próprio (PAES). Confira o edital do ano.' },
+  { id: 'uespi', name: 'UESPI', group: 'estadual', state: 'PI', medicine: true, info: 'Universidade Estadual do Piauí — confira no edital como é a seleção do ano.' },
 ];
+export const targetName = (id) => TARGETS.find((t) => t.id === id)?.name || '';
 
 export const subjectIds = () => Object.keys(SUBJECTS);
 export const subjectName = (id) => SUBJECTS[id]?.name || id;

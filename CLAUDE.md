@@ -24,10 +24,21 @@ atualizado no fim de cada entrega ("Histórico recente" e "Pendências").
 - `npm start` → http://localhost:3001 (porta 3001; o JARVIS usa a 3000).
 - Celular: `sh scripts/celular.sh`, depois o atalho `pitoquinha` (faz git pull e liga; o pkill só casa com
   o caminho da Pitoquinha, nunca com o JARVIS).
-- `npm test` → **111 testes** (node:test). `npm run e2e` → **21 etapas** no Chromium com tela de celular e IA
+- `npm test` → **122 testes** (node:test). `npm run e2e` → **26 etapas** no Chromium com tela de celular e IA
   simulada (`tests/e2e/mock-ai.js`; `GROQ_BASE`/`GEMINI_BASE` apontam para ela). Capturas em `tests/e2e/screenshots/`.
 - Este ambiente de desenvolvimento não tem internet: Groq/Gemini só foram testados com simulação. O teste real é no celular.
 - Branch de trabalho: `claude/opa-i42idp`. Commits em português.
+
+## Contas (desde a v1.1)
+- `server/core/users.js`: contas com nome + PIN (scrypt), cookie HttpOnly de 1 ano, 5 erros → espera 5 min, login
+  digitando o nome (a lista de nomes nunca é exposta). A 1ª conta é **admin** e herda os dados antigos de `data/`
+  (originais em `data/backups/antes-das-contas/`).
+- `server/core/context.js` (AsyncLocalStorage) + `store.js`: arquivos de pessoa (`USER_FILES`) vão para
+  `data/users/<id>/`; chaves (`ai-online.json`) e `users.json` ficam em `data/`. Sem nenhuma conta, tudo funciona
+  como antes (testes antigos dependem disso).
+- Só admin: `/api/ai/*`, `/api/admin/*`, `/api/backups*`, `/api/logs`. Lembretes e eventos (SSE) vão só para o dono.
+- Estudante não vê a etapa das chaves no primeiro acesso nem a seção Inteligência/Pessoas/Backup.
+- `scripts/online.sh`: link público grátis (Cloudflare Quick Tunnel) — NÃO testado aqui (sem internet).
 
 ## Arquitetura (Node puro, ESM, sem build, sem dependências)
 - `server/index.js` — HTTP, rotas `/api/*`, SSE, CSP (câmera e microfone liberados para a própria página).
@@ -51,7 +62,13 @@ atualizado no fim de cada entrega ("Histórico recente" e "Pendências").
 - Primeiro acesso: nome → objetivo (curso, universidades, data da prova, horas, dias, língua, nível) →
   questionário de estilo → chaves grátis (ou do JARVIS) → plano montado.
 
+## Histórico recente (mais novo primeiro)
+- v1.1: contas por pessoa (primeiro acesso uma vez só, tudo salvo por pessoa), admin com as chaves, UFPI como prova
+  principal (`profile.mainTarget`) + lista de federais/estaduais, link para outras pessoas (`scripts/online.sh`).
+- v1.0: criação da Pitoquinha.
+
 ## Pendências / próximos passos possíveis
+- O usuário escreveu "UFPO": interpretado como **UFPI**; confirmar (poderia ser UFPA, também na lista).
 - Testar no celular real: Whisper, foto de questão pelo Gemini, correção de redação por foto, geração de questões.
 - Confirmar o nome da IA/estudante com o usuário (o app deixa trocar: Configurações → Perfil → Nome da IA).
 - Ideias: ativação por palmas/nome (o JARVIS tem; aqui ficou de fora de propósito), simulado completo por área com

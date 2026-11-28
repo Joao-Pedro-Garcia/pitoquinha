@@ -2,7 +2,7 @@
 // e conectar a IA grátis. No fim, o plano da semana já está montado.
 import { api } from '../core/api.js';
 import { esc, toast } from './dom.js';
-import { cat, loadCatalog, loadingHTML } from './shared.js';
+import { app, cat, loadCatalog, loadingHTML } from './shared.js';
 import { profileForm, bindProfileForm, readProfileForm, aiBlockHTML, bindAiBlock } from './settings.js';
 import { styleQuiz } from './study-views.js';
 
@@ -11,7 +11,10 @@ export async function showOnboarding({ onDone } = {}) {
   const box = document.getElementById('onboarding');
   box.hidden = false;
   let profile = await api.get('/api/profile');
-  const steps = ['oi', 'perfil', 'metodo', 'ia', 'fim'];
+  if (!profile.studentName && app.me?.name) profile = await api.put('/api/profile', { studentName: app.me.name });
+  // As chaves da IA são só do administrador (quem instalou); as outras pessoas não veem essa etapa.
+  const admin = !app.me || app.me.role === 'admin';
+  const steps = admin ? ['oi', 'perfil', 'metodo', 'ia', 'fim'] : ['oi', 'perfil', 'metodo', 'fim'];
   let i = 0;
   const dots = () => `<div class="ob-steps">${steps.map((_, k) => `<i class="${k <= i ? 'on' : ''}"></i>`).join('')}</div>`;
   const draw = async () => {
