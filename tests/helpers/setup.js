@@ -7,7 +7,7 @@ export function setupTestEnv(name) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), `pitoquinha-${name}-`));
   process.env.PITOQUINHA_DATA_DIR = dir;
   process.env.PITOQUINHA_LOG_CONSOLE = '0';
-  process.env.PITOQUINHA_TIMEZONE = 'America/Fortaleza';
+  process.env.PITOQUINHA_TIMEZONE = 'America/Araguaina';
   process.env.PITOQUINHA_AUTOTUNE = '0'; // o ajuste automático de núcleos é testado à parte
   for (const k of ['ANTHROPIC_API_KEY', 'AI_PROVIDER', 'AI_API_KEY', 'AI_MODEL', 'AI_BASE_URL', 'PITOQUINHA_ACCESS_TOKEN', 'PITOQUINHA_SECRET_KEY']) delete process.env[k];
   return dir;

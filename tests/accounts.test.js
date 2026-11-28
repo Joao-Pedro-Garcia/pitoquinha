@@ -61,8 +61,8 @@ test('outra pessoa cria a conta: é estudante, começa do zero e responde o prim
   helenaId = r.data.user.id;
   let p = await helena.get('/api/profile');
   assert.equal(p.data.onboarded, false);
-  assert.equal(p.data.mainTarget, 'ufpi', 'UFPI é a prova principal por padrão');
-  await helena.put('/api/profile', { studentName: 'Helena', track: 'medicina', mainTarget: 'ufpi', onboarded: true });
+  assert.equal(p.data.mainTarget, 'uft', 'UFT é a prova principal por padrão');
+  await helena.put('/api/profile', { studentName: 'Helena', track: 'medicina', mainTarget: 'uft', onboarded: true });
   // "fecha e abre o app": novo login no mesmo aparelho mantém tudo
   const again = browser();
   await again.post('/api/auth/login', { name: 'helena', pin: '4321' });

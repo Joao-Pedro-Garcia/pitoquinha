@@ -3,7 +3,7 @@
 <img src="public/icons/icon.svg" width="96" alt="Logo da Pitoquinha">
 
 A **Pitoquinha** é uma IA de estudos feita para passar no **ENEM** e em vestibulares de
-**universidade pública**. O foco principal é **Medicina** — com a **UFPI** como prova principal (dá para trocar) e as outras federais (UFDPar, UFMA, UFC, UFPE, UFRN, UFPB, UFPA, UFBA…) e estaduais (UEMA/PAES, UESPI), e dá para
+**universidade pública**. O foco principal é **Medicina** — com a **UFT** (Tocantins) como prova principal (dá para trocar), a **UFNT** (Araguaína) e as outras federais (UFPI, UFDPar, UFMA, UFC, UFPE, UFRN, UFPB, UFPA, UFBA, UnB…) e estaduais (UEMA/PAES, UESPI), e dá para
 trocar o curso nas configurações (Direito, Engenharia, Odontologia, Enfermagem, Psicologia…).
 
 Ela usa a **mesma tecnologia do JARVIS** (microfone com Whisper, fotos e vídeos, Groq e Gemini

@@ -22,7 +22,7 @@ export function externalDir() {
   const shared = path.join(os.homedir(), 'storage', 'shared');
   return fs.existsSync(shared) ? path.join(shared, 'Documents', 'PITOQUINHA-backups') : null;
 }
-const today = (d = new Date()) => d.toLocaleDateString('sv-SE', { timeZone: process.env.PITOQUINHA_TIMEZONE || 'America/Fortaleza' });
+const today = (d = new Date()) => d.toLocaleDateString('sv-SE', { timeZone: process.env.PITOQUINHA_TIMEZONE || 'America/Araguaina' });
 
 // Arquivos do aparelho (data/*.json) e de CADA PESSOA (data/users/<id>/*.json).
 const FILE_RE = /^(users\/[0-9a-f-]{36}\/)?[\w-]+\.json$/;

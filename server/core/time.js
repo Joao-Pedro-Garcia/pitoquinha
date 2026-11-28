@@ -1,5 +1,5 @@
-// Datas no fuso do usuário (padrão: Maranhão/Piauí, America/Fortaleza, UTC-3).
-export const TZ = () => process.env.PITOQUINHA_TIMEZONE || 'America/Fortaleza';
+// Datas no fuso do usuário (padrão: Tocantins, America/Araguaina, UTC-3).
+export const TZ = () => process.env.PITOQUINHA_TIMEZONE || 'America/Araguaina';
 
 /** Data local AAAA-MM-DD. Aceita `now` para testes. */
 export function localDate(now = new Date(), tz = TZ()) {

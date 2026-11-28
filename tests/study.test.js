@@ -218,7 +218,7 @@ test('perfil: valida tudo (curso, datas, horas) e calcula os dias até a prova',
   assert.equal(p.track, 'medicina');
   assert.equal(p.examDate, '');
   assert.equal(p.hoursPerDay, 14);
-  assert.deepEqual(p.targets, ['ufpi']);
+  assert.deepEqual(p.targets, ['uft', 'ufpi'], 'a prova principal (UFT) sempre fica na lista');
   assert.equal(profile.daysToExam({ examDate: '2026-12-08' }, new Date('2026-11-28T12:00:00-03:00')), 10);
   assert.ok(subjectsOfArea('linguagens', p).includes('espanhol'));
   assert.ok(!subjectsOfArea('linguagens', p).includes('ingles'));

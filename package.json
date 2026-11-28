@@ -1,6 +1,6 @@
 {
   "name": "pitoquinha",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Pitoquinha — IA de estudos para o ENEM e vestibulares (Medicina em universidade pública): voz, fotos de questões, 10 métodos adaptativos, flashcards, redação",
   "type": "module",
   "main": "server/index.js",

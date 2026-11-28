@@ -213,7 +213,7 @@ async function userApi(req, res, url, route, ip, me) {
   switch (route) {
     case 'GET /api/status': {
       const ai = llm.status();
-      return send(res, 200, { me: users.publicUser(me), llm: ai, vision: { ready: vision.visionReady(), gemini: gemini.configured(), groq: groq.groqProvider.configured() }, stt: groq.sttAvailable(), settings: getSettings(), personality: getPersonality(), recentCommands: getRecentCommands(), version: VERSION, serverTime: new Date().toISOString(), timezone: process.env.PITOQUINHA_TIMEZONE || 'America/Fortaleza' });
+      return send(res, 200, { me: users.publicUser(me), llm: ai, vision: { ready: vision.visionReady(), gemini: gemini.configured(), groq: groq.groqProvider.configured() }, stt: groq.sttAvailable(), settings: getSettings(), personality: getPersonality(), recentCommands: getRecentCommands(), version: VERSION, serverTime: new Date().toISOString(), timezone: process.env.PITOQUINHA_TIMEZONE || 'America/Araguaina' });
     }
     case 'POST /api/input': {
       if (rateLimited(ip, 'input', 40)) return send(res, 429, { error: 'Muitas requisições. Aguarde um instante.' });

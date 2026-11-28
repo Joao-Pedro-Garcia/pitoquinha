@@ -6,7 +6,7 @@ atualizado no fim de cada entrega ("Histórico recente" e "Pendências").
 ## O que é
 - Segunda IA do usuário (a primeira é o **JARVIS**, repositório `joao-pedro-garcia/jarvis-ia`).
 - **IA de estudos** para uma estudante passar no **ENEM/vestibular de universidade pública**,
-  foco em **Medicina** (UFPI, UFMA, UEMA/PAES); outros cursos podem ser escolhidos em Configurações.
+  foco em **Medicina** — prova principal **UFT** (Tocantins), também UFNT (Araguaína), UFPI, UFMA e outras; outros cursos podem ser escolhidos em Configurações.
 - Mesma tecnologia do JARVIS (Whisper, fotos/vídeos, Groq + Gemini grátis, Termux), mas outra
   personalidade (tutora carinhosa e exigente) e interface clara/acolhedora (NÃO o visual HUD do JARVIS).
 
@@ -63,12 +63,12 @@ atualizado no fim de cada entrega ("Histórico recente" e "Pendências").
   questionário de estilo → chaves grátis (ou do JARVIS) → plano montado.
 
 ## Histórico recente (mais novo primeiro)
-- v1.1: contas por pessoa (primeiro acesso uma vez só, tudo salvo por pessoa), admin com as chaves, UFPI como prova
-  principal (`profile.mainTarget`) + lista de federais/estaduais, link para outras pessoas (`scripts/online.sh`).
+- v1.1: contas por pessoa (primeiro acesso uma vez só, tudo salvo por pessoa), admin com as chaves, prova principal
+  (`profile.mainTarget`, padrão **UFT**; o usuário corrigiu: "UFPO" era UFTO = UFT) + lista de federais/estaduais, link para outras pessoas (`scripts/online.sh`).
 - v1.0: criação da Pitoquinha.
 
 ## Pendências / próximos passos possíveis
-- O usuário escreveu "UFPO": interpretado como **UFPI**; confirmar (poderia ser UFPA, também na lista).
+- Usuário é de Araguaína-TO: Medicina de Araguaína é da UFNT (marcada junto); UFT tem Medicina em Palmas. Fuso America/Araguaina.
 - Testar no celular real: Whisper, foto de questão pelo Gemini, correção de redação por foto, geração de questões.
 - Confirmar o nome da IA/estudante com o usuário (o app deixa trocar: Configurações → Perfil → Nome da IA).
 - Ideias: ativação por palmas/nome (o JARVIS tem; aqui ficou de fora de propósito), simulado completo por área com

@@ -152,7 +152,7 @@ try {
     await p.fill('#au-name', 'Maria'); await p.fill('#au-pin', '5678'); await p.fill('#au-pin2', '5678'); await p.click('#au-go');
     await p.waitForSelector('#onboarding:not([hidden]) #ob-name');
     ok((await p.inputValue('#ob-name')) === 'Maria', 'nome não veio da conta');
-    await p.click('#ob-next'); await p.waitForSelector('#pf-main'); ok((await p.inputValue('#pf-main')) === 'ufpi', 'UFPI não é a principal');
+    await p.click('#ob-next'); await p.waitForSelector('#pf-main'); ok((await p.inputValue('#pf-main')) === 'uft', 'UFT não é a principal');
     await p.click('#ob-next'); await p.click('#ob-skip');
     await p.waitForSelector('#ob-go'); ok(await p.locator('#groq-key').count() === 0, 'estudante viu as chaves');
     await p.click('#ob-go'); await p.waitForSelector('.hero h2');

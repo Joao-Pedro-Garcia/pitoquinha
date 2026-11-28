@@ -8,8 +8,8 @@ export const DEFAULT_PROFILE = {
   aiName: 'Pitoquinha',
   track: 'medicina',
   customCourse: '',
-  targets: ['enem', 'ufpi', 'ufma'],
-  mainTarget: 'ufpi', // a prova MAIS importante (padrão: UFPI)
+  targets: ['enem', 'uft', 'ufnt'],
+  mainTarget: 'uft', // a prova MAIS importante (padrão: UFT — Tocantins)
   otherTargets: '',
   examDate: '', // AAAA-MM-DD (ela preenche quando sair o edital)
   hoursPerDay: 4,
@@ -24,7 +24,9 @@ const clampNum = (v, min, max, def) => { const n = Number(v); return Number.isFi
 const str = (v, max = 60) => String(v ?? '').replace(/[<>]/g, '').trim().slice(0, max);
 
 export function getProfile() {
-  return { ...DEFAULT_PROFILE, ...load(FILE, {}) };
+  const p = { ...DEFAULT_PROFILE, ...load(FILE, {}) };
+  if (p.mainTarget && !p.targets.includes(p.mainTarget)) p.targets = [p.mainTarget, ...p.targets]; // a principal sempre aparece marcada
+  return p;
 }
 
 export function updateProfile(patch = {}) {

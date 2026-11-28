@@ -77,6 +77,8 @@ export const TRACKS = {
  */
 export const TARGETS = [
   { id: 'enem', name: 'ENEM / SISU', group: 'nacional', state: '', info: 'A nota do ENEM é usada no SISU pela maioria das federais.' },
+  { id: 'uft', name: 'UFT', group: 'federal', state: 'TO', medicine: true, info: 'Universidade Federal do Tocantins (Medicina em Palmas). Confira no edital do ano como é a seleção.' },
+  { id: 'ufnt', name: 'UFNT', group: 'federal', state: 'TO', medicine: true, info: 'Universidade Federal do Norte do Tocantins (Araguaína e Tocantinópolis). Confira no edital do ano como é a seleção.' },
   { id: 'ufpi', name: 'UFPI', group: 'federal', state: 'PI', medicine: true, info: 'Universidade Federal do Piauí (Teresina e campi). Confira no edital do ano como é a seleção para Medicina.' },
   { id: 'ufdpar', name: 'UFDPar', group: 'federal', state: 'PI', medicine: true, info: 'Universidade Federal do Delta do Parnaíba (Parnaíba-PI).' },
   { id: 'ufma', name: 'UFMA', group: 'federal', state: 'MA', medicine: true, info: 'Universidade Federal do Maranhão (São Luís, Imperatriz, Pinheiro).' },
@@ -91,7 +93,6 @@ export const TARGETS = [
   { id: 'ufs', name: 'UFS', group: 'federal', state: 'SE', medicine: true, info: 'Universidade Federal de Sergipe.' },
   { id: 'ufba', name: 'UFBA', group: 'federal', state: 'BA', medicine: true, info: 'Universidade Federal da Bahia.' },
   { id: 'ufpa', name: 'UFPA', group: 'federal', state: 'PA', medicine: true, info: 'Universidade Federal do Pará.' },
-  { id: 'uft', name: 'UFT / UFNT', group: 'federal', state: 'TO', medicine: true, info: 'Universidade Federal do Tocantins e Universidade Federal do Norte do Tocantins.' },
   { id: 'unb', name: 'UnB', group: 'federal', state: 'DF', medicine: true, info: 'Universidade de Brasília (tem também o PAS, seriado).' },
   { id: 'uema', name: 'UEMA (PAES)', group: 'estadual', state: 'MA', info: 'Universidade Estadual do Maranhão — vestibular próprio (PAES). Confira o edital do ano.' },
   { id: 'uespi', name: 'UESPI', group: 'estadual', state: 'PI', medicine: true, info: 'Universidade Estadual do Piauí — confira no edital como é a seleção do ano.' },
