@@ -63,6 +63,8 @@ atualizado no fim de cada entrega ("Histórico recente" e "Pendências").
   questionário de estilo → chaves grátis (ou do JARVIS) → plano montado.
 
 ## Histórico recente (mais novo primeiro)
+- v1.1.2: perguntas do primeiro acesso aparecem UMA vez de novo para quem respondeu antes (`ONBOARD_VERSION = 2` em
+  `profile.js`, respostas já preenchidas) — pedido do usuário; botão "Refazer as perguntas do começo" em Configurações.
 - v1.1: contas por pessoa (primeiro acesso uma vez só, tudo salvo por pessoa), admin com as chaves, prova principal
   (`profile.mainTarget`, padrão **UFT**; o usuário corrigiu: "UFPO" era UFTO = UFT) + lista de federais/estaduais, link para outras pessoas (`scripts/online.sh`).
 - v1.0: criação da Pitoquinha.

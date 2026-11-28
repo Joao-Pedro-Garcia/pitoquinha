@@ -114,7 +114,7 @@ export async function renderSettings(el) {
   const voices = listVoices('pt');
   el.innerHTML = `
     <div class="view-title"><h2>⚙️ Configurações</h2></div>
-    <div class="card"><h3>👩‍🎓 Perfil</h3>${profileForm(p, c)}<button class="btn block" type="button" id="pf-save" style="margin-top:12px">Salvar perfil</button></div>
+    <div class="card"><h3>👩‍🎓 Perfil</h3>${profileForm(p, c)}<button class="btn block" type="button" id="pf-save" style="margin-top:12px">Salvar perfil</button><button class="btn ghost block" type="button" id="pf-redo" style="margin-top:8px">↺ Refazer as perguntas do começo</button></div>
     ${app.me ? `<div class="card"><h3>🔐 Minha conta</h3><p style="margin-top:0">Você entrou como <b>${esc(app.me.name)}</b>${admin ? ' (administrador)' : ''}. Tudo seu fica salvo nesta conta.</p><button class="btn small ghost" type="button" id="acc-out">Sair da conta</button></div>` : ''}
     ${admin ? `<div class="card"><h3>🧠 Inteligência (grátis) <span class="pill warn">só administrador</span></h3>${aiHTML}</div>` : ''}
     ${admin && app.me ? '<div class="card"><h3>👥 Pessoas <span class="pill warn">só administrador</span></h3><div class="list" id="ppl-list"></div><label class="row" style="margin-top:10px"><input type="checkbox" id="ppl-signup"> Deixar pessoas novas criarem conta</label></div>' : ''}
@@ -149,6 +149,7 @@ export async function renderSettings(el) {
     try { app.profile = await api.put('/api/profile', readProfileForm(el)); applyLook(getSettings(), app.profile); toast('Perfil salvo! O plano foi ajustado. ✨'); app.refreshBadges(); } catch (err) { toast(err.message); }
   };
   if (admin) bindAiBlock(el, () => { app.refreshStatus(); app.ensureStt(true); });
+  el.querySelector('#pf-redo').onclick = async () => { await api.put('/api/profile', { onboarded: false }); location.reload(); };
   el.querySelector('#acc-out')?.addEventListener('click', async () => { await api.post('/api/auth/logout').catch(() => {}); location.reload(); });
   const drawPeople = async () => {
     const box = el.querySelector('#ppl-list'); if (!box) return;

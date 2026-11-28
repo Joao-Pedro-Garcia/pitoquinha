@@ -23,8 +23,16 @@ export const DEFAULT_PROFILE = {
 const clampNum = (v, min, max, def) => { const n = Number(v); return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : def; };
 const str = (v, max = 60) => String(v ?? '').replace(/[<>]/g, '').trim().slice(0, max);
 
+/**
+ * Versão das perguntas do primeiro acesso. Quem respondeu numa versão anterior vê as perguntas
+ * UMA vez de novo (já preenchidas com o que respondeu); depois nunca mais. (v2: pedido do usuário,
+ * que não conseguiu responder direito na primeira vez.)
+ */
+export const ONBOARD_VERSION = 2;
+
 export function getProfile() {
   const p = { ...DEFAULT_PROFILE, ...load(FILE, {}) };
+  if (p.onboarded && (p.onboardVersion || 1) < ONBOARD_VERSION) p.onboarded = false;
   if (p.mainTarget && !p.targets.includes(p.mainTarget)) p.targets = [p.mainTarget, ...p.targets]; // a principal sempre aparece marcada
   return p;
 }
@@ -46,7 +54,7 @@ export function updateProfile(patch = {}) {
   if ('language' in patch) p.language = patch.language === 'espanhol' ? 'espanhol' : 'ingles';
   if ('level' in patch && ['iniciante', 'intermediario', 'avancado'].includes(patch.level)) p.level = patch.level;
   if ('goalScore' in patch) p.goalScore = clampNum(patch.goalScore, 0, 1000, 0);
-  if ('onboarded' in patch) p.onboarded = !!patch.onboarded;
+  if ('onboarded' in patch) { p.onboarded = !!patch.onboarded; if (p.onboarded) p.onboardVersion = ONBOARD_VERSION; }
   return save(FILE, p);
 }
 

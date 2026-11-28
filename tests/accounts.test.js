@@ -42,7 +42,10 @@ test('sem contas: a primeira conta criada é a do administrador e recebe os dado
   assert.match(r.setCookie, /HttpOnly/); assert.match(r.setCookie, /SameSite=Strict/);
   const p = await admin.get('/api/profile');
   assert.equal(p.data.studentName, 'Dono');
-  assert.equal(p.data.onboarded, true, 'quem já respondeu não responde de novo');
+  assert.equal(p.data.onboarded, false, 'versão antiga: as perguntas aparecem UMA vez de novo (pedido do usuário)');
+  assert.equal(p.data.track, 'medicina', 'as respostas antigas vêm preenchidas');
+  await admin.put('/api/profile', { onboarded: true });
+  assert.equal((await admin.get('/api/profile')).data.onboarded, true, 'depois de responder, nunca mais');
   const st = await admin.get('/api/study/dashboard');
   assert.equal(st.data.streak.week.find((d) => d.date === '2026-11-27')?.q, 10, 'o progresso antigo continua');
   assert.ok(fs.existsSync(path.join(dir, 'backups', 'antes-das-contas', 'profile.json')), 'original guardado');
