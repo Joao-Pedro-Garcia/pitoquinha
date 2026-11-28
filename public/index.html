@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f9f8f">
+  <meta name="description" content="Pitoquinha — sua IA de estudos para o ENEM e vestibulares">
+  <title>Pitoquinha</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="stylesheet" href="/css/pitoquinha.css">
+</head>
+<body data-track="medicina" data-view="home" data-state="standby">
+  <header class="top">
+    <button class="logo-btn" type="button" data-go="home" aria-label="Início">
+      <img src="/icons/icon.svg" alt="" width="40" height="40">
+      <span class="brand"><b id="ai-name">Pitoquinha</b><small id="brand-sub">Rumo à Medicina 🩺</small></span>
+    </button>
+    <div class="top-right">
+      <span class="streak" id="streak" title="Dias seguidos estudando">🔥 <b>0</b></span>
+      <button class="icon-btn" type="button" data-go="settings" aria-label="Configurações" title="Configurações">⚙️</button>
+    </div>
+  </header>
+
+  <div class="banner" id="banner" role="status" hidden></div>
+
+  <nav class="nav" aria-label="Navegação principal">
+    <button type="button" data-go="home" class="on"><span>🏠</span>Início</button>
+    <button type="button" data-go="chat"><span>💬</span>Conversar</button>
+    <button type="button" data-go="quiz"><span>✅</span>Questões</button>
+    <button type="button" data-go="cards"><span>🃏</span>Revisão<i class="badge" id="cards-badge" hidden></i></button>
+    <button type="button" data-go="more"><span>☰</span>Mais</button>
+  </nav>
+
+  <main class="views">
+    <section class="view" id="view-home" aria-label="Início"></section>
+
+    <section class="view chat-view" id="view-chat" aria-label="Conversar" hidden>
+      <div class="session-strip" id="session-strip" hidden></div>
+      <div class="transcript" id="transcript" aria-live="polite"></div>
+      <div class="interim" id="interim" aria-live="polite"></div>
+      <div class="attach-preview" id="attach-preview" hidden></div>
+      <form class="composer" id="composer" autocomplete="off">
+        <button type="button" class="c-btn cam" id="camera-btn" aria-label="Tirar foto da questão" title="Tirar foto">📷</button>
+        <button type="button" class="c-btn" id="gallery-btn" aria-label="Escolher foto ou vídeo da galeria" title="Galeria">🖼️</button>
+        <input type="file" id="camera-input" accept="image/*" capture="environment" hidden>
+        <input type="file" id="gallery-input" accept="image/*,video/*" multiple hidden>
+        <textarea id="chat-input" rows="1" maxlength="4000" placeholder="Pergunte qualquer coisa…" aria-label="Mensagem"></textarea>
+        <button type="button" class="c-btn mic" id="mic-btn" aria-label="Falar (toque de novo para enviar)" title="Falar">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+        </button>
+        <button type="submit" class="c-btn send" id="send-btn" aria-label="Enviar">➤</button>
+      </form>
+      <button type="button" class="stop-speech" id="stop-speech" hidden>■ Parar de falar</button>
+    </section>
+
+    <section class="view" id="view-quiz" aria-label="Questões" hidden></section>
+    <section class="view" id="view-cards" aria-label="Revisão" hidden></section>
+    <section class="view" id="view-more" aria-label="Mais" hidden></section>
+    <section class="view" id="view-plan" aria-label="Plano" hidden></section>
+    <section class="view" id="view-methods" aria-label="Métodos" hidden></section>
+    <section class="view" id="view-essay" aria-label="Redação" hidden></section>
+    <section class="view" id="view-progress" aria-label="Progresso" hidden></section>
+    <section class="view" id="view-settings" aria-label="Configurações" hidden></section>
+  </main>
+
+  <!-- Sessão de estudo (tela cheia) -->
+  <div class="session" id="session" hidden role="dialog" aria-modal="true" aria-labelledby="session-title"></div>
+
+  <!-- Folha sobreposta (detalhes, formulários) -->
+  <div class="overlay" id="overlay" hidden>
+    <section class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+      <header class="sheet-h"><h2 id="sheet-title">—</h2><button class="icon-btn" id="sheet-close" type="button" aria-label="Fechar">✕</button></header>
+      <div class="sheet-body" id="sheet-body"></div>
+    </section>
+  </div>
+
+  <!-- Primeira vez: conhecer a estudante -->
+  <div class="onboarding" id="onboarding" hidden></div>
+
+  <div class="toast" id="toast" role="status" hidden></div>
+  <div class="update-bar" id="update-bar" hidden><span>Nova versão da Pitoquinha.</span><button class="btn small" id="update-btn" type="button">Atualizar</button></div>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

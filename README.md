@@ -1,1 +1,72 @@
-# pitoquinha
+# Pitoquinha 🩺📚
+
+<img src="public/icons/icon.svg" width="96" alt="Logo da Pitoquinha">
+
+A **Pitoquinha** é uma IA de estudos feita para passar no **ENEM** e em vestibulares de
+**universidade pública**. O foco principal é **Medicina** (UFPI, UFMA, UEMA/PAES…), e dá para
+trocar o curso nas configurações (Direito, Engenharia, Odontologia, Enfermagem, Psicologia…).
+
+Ela usa a **mesma tecnologia do JARVIS** (microfone com Whisper, fotos e vídeos, Groq e Gemini
+grátis, roda no celular pelo Termux), mas é **outra IA**, com outra personalidade e outra
+interface. **O JARVIS continua igual**: são repositórios separados, e a Pitoquinha só *lê* as
+chaves do JARVIS se você pedir.
+
+Tudo **gratuito**: sem assinatura e sem cartão.
+
+## O que ela faz
+
+| | |
+|---|---|
+| 📷 **Foto da questão** | Tire a foto (câmera direto) ou escolha da galeria: ela identifica a matéria, resolve passo a passo, mostra a pegadinha e oferece questões parecidas. Também corrige anotações, mapas mentais e redação escrita à mão. |
+| 🎙️ **Microfone** | A mesma escuta do JARVIS: toque para falar e toque de novo para enviar; o Whisper (Groq) entende até voz baixa. Pode responder falando. |
+| 💬 **Tirar dúvidas** | Tutora paciente, ligada ao ENEM. Explica de outro jeito, cria flashcards e questões do que acabou de explicar. Também conversa sobre outros assuntos, como agente pessoal. |
+| 🔬 **10 métodos de estudo** | Pomodoro, Recordação ativa, Repetição espaçada, Técnica Feynman, Resolução de questões, Prática intercalada, Mapas mentais, Método Cornell, Perguntas socráticas e Simulado cronometrado. |
+| 🧠 **Descobre o seu método** | Questionário inicial e depois **testa cada método** nas sessões. Ao fim de cada sessão você dá uma nota e faz um teste rápido de 3 questões; o motor adaptativo junta tudo e mostra o método que mais funciona para você. |
+| 📅 **Plano da semana** | Monta a semana pelas suas horas/dias, pela ênfase do curso (Medicina: Natureza e Redação), pelo que mais cai no ENEM e pelos assuntos mais fracos. Revisão todo dia, redação 2× por semana e simulado. |
+| ✅ **Questões estilo ENEM** | Criadas na hora pela IA (inéditas, com texto-base e 5 alternativas). A dificuldade se adapta. Modo treino (explica na hora) ou simulado (3 min por questão). Erros vão para o **caderno de erros**. Sem internet, usa o banco próprio. |
+| 🃏 **Flashcards** | Repetição espaçada (SM-2, o princípio do Anki). Criados à mão ou pela IA. |
+| ✍️ **Redação** | Correção pelas **5 competências** (0–200 cada), por texto ou **foto da folha**, com checagem da proposta de intervenção e exemplo de reescrita. Sugere temas para treinar. |
+| 📈 **Progresso** | Domínio por área, matéria e assunto, sequência de dias 🔥, histórico de sessões e redações. |
+| ⏰ **Lembretes** | “Me lembra de revisar genética amanhã às 19h”. |
+
+> As questões e temas criados pela IA são **inéditos para treino**, não são de provas oficiais.
+> A Pitoquinha **não inventa** notas de corte, datas ou pesos de edital: eles mudam todo ano,
+> então confira sempre o edital, o SISU e o site do INEP.
+
+## Como colocar no ar no celular (Termux)
+
+Do mesmo jeito que o JARVIS. No Termux:
+
+```sh
+cd ~
+git clone https://github.com/joao-pedro-garcia/pitoquinha.git
+cd pitoquinha
+sh scripts/celular.sh
+```
+
+Depois, abra no **Chrome**: **http://localhost:3001**
+
+- Da próxima vez, é só digitar **`pitoquinha`** no Termux (o atalho atualiza e liga tudo).
+- A Pitoquinha usa a porta **3001** e o JARVIS a **3000**: os dois podem ficar ligados juntos.
+- Para instalar como app: no Chrome, menu ⋮ → **Adicionar à tela inicial**.
+
+### Ligar a inteligência (grátis)
+
+Na primeira vez a Pitoquinha pergunta seu nome, curso, onde quer passar e sua rotina, e pede:
+
+1. **Groq** (conversa, microfone e questões): console.groq.com → API Keys → Create API Key.
+2. **Google Gemini** (enxergar fotos): aistudio.google.com → Get API key → Create API key.
+
+Se o JARVIS já estiver no celular com essas chaves, aparece o botão **“Usar as chaves do
+JARVIS”**: ela copia as chaves (testando cada uma) e o JARVIS continua intacto.
+
+## Para quem programa
+
+- Node puro (ESM, sem build, sem dependências). `npm start` → http://localhost:3001
+- `npm test` → testes unitários (node:test).
+- `npm run e2e` → navegador real (Playwright, tela de celular) com **IA simulada** (`tests/e2e/mock-ai.js`).
+- Estrutura: `server/study/` (catálogo do ENEM, métodos, motor adaptativo, flashcards, questões,
+  plano, redação, rotas), `server/brain/` (cérebro, personalidade, visão, Groq/Gemini/Ollama),
+  `public/` (app: `js/app.js` + telas em `js/ui/`). Detalhes em `CLAUDE.md`.
+- Dados ficam em `data/` (fora do Git): perfil, progresso, flashcards, questões, redações,
+  conversas e chaves criptografadas. Backup automático diário.

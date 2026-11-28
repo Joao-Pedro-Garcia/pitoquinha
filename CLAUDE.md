@@ -1,0 +1,58 @@
+# PITOQUINHA — memória do projeto (leia antes de qualquer coisa)
+
+Este arquivo é a **memória entre conversas**. Todo chat novo deve lê-lo primeiro e mantê-lo
+atualizado no fim de cada entrega ("Histórico recente" e "Pendências").
+
+## O que é
+- Segunda IA do usuário (a primeira é o **JARVIS**, repositório `joao-pedro-garcia/jarvis-ia`).
+- **IA de estudos** para uma estudante passar no **ENEM/vestibular de universidade pública**,
+  foco em **Medicina** (UFPI, UFMA, UEMA/PAES); outros cursos podem ser escolhidos em Configurações.
+- Mesma tecnologia do JARVIS (Whisper, fotos/vídeos, Groq + Gemini grátis, Termux), mas outra
+  personalidade (tutora carinhosa e exigente) e interface clara/acolhedora (NÃO o visual HUD do JARVIS).
+
+## Regras do usuário (valem sempre)
+- **NÃO mexer no JARVIS.** Nada de alterar o repositório dele. A Pitoquinha só LÊ as chaves do JARVIS
+  (`server/core/jarvis-keys.js`) quando a estudante toca em "Usar as chaves do JARVIS".
+- **Tudo gratuito**: Groq e Gemini (planos grátis), sem cartão. Nada pago obrigatório.
+- Fotos e microfone são prioridade (escutar tão bem quanto o JARVIS). Fluxo pensado para o celular.
+- O que o JARVIS tem e não é de estudo (Bíblia, notícias, clima, casa, motores, palmas, modo dormir) não entra.
+- Não inventar dados (notas de corte, datas, pesos de edital). Não fingir que algo funciona.
+- O usuário fala português do Brasil, usa Android (Poco M7 Pro), não é programador: passo a passo curto.
+- Nunca repetir chaves que ele colar no chat; orientar a colar no app.
+
+## Como rodar e testar
+- `npm start` → http://localhost:3001 (porta 3001; o JARVIS usa a 3000).
+- Celular: `sh scripts/celular.sh`, depois o atalho `pitoquinha` (faz git pull e liga; o pkill só casa com
+  o caminho da Pitoquinha, nunca com o JARVIS).
+- `npm test` → **111 testes** (node:test). `npm run e2e` → **21 etapas** no Chromium com tela de celular e IA
+  simulada (`tests/e2e/mock-ai.js`; `GROQ_BASE`/`GEMINI_BASE` apontam para ela). Capturas em `tests/e2e/screenshots/`.
+- Este ambiente de desenvolvimento não tem internet: Groq/Gemini só foram testados com simulação. O teste real é no celular.
+- Branch de trabalho: `claude/opa-i42idp`. Commits em português.
+
+## Arquitetura (Node puro, ESM, sem build, sem dependências)
+- `server/index.js` — HTTP, rotas `/api/*`, SSE, CSP (câmera e microfone liberados para a própria página).
+- `server/study/` — `catalog.js` (áreas, matérias, assuntos por incidência, trilhas com ênfase, universidades),
+  `methods.js` (10 métodos + questionário de estilo), `learner.js` (motor adaptativo: ranking dos métodos com
+  descoberta + UCB, domínio por assunto, sequência de dias), `flashcards.js` (SM-2 + geração pela IA),
+  `quiz.js` (questões pela IA com validação/embaralhamento, banco próprio `bank.js` de reserva, caderno de erros),
+  `planner.js` (semana), `essay.js` (redação, 5 competências, foto), `profile.js`, `ai.js` (JSON da IA), `routes.js`.
+- `server/brain/` — `brain.js` (foto → visão; pedidos diretos: lembrete, flashcards, questões, plano; senão tutora),
+  `personality.js` (prompt da tutora com perfil, método da sessão e pontos fracos), `vision.js` (Gemini primeiro —
+  lê melhor letra de mão — e Groq), `llm.js` (Groq → Gemini → Ollama), `ai/groq.js` (chat, Whisper, visão,
+  modelo "forte" gpt-oss-120b para exatas/redação), `ai/gemini.js`, `ai/local.js`, `auto-memory.js`.
+- `server/core/` e `server/modules/{memory,tasks,voice}` — herdados do JARVIS (store, secrets AES-GCM, chats, backup, lembretes, TTS).
+- `public/` — PWA. `js/app.js` (navegação, conversa, microfone, câmera/galeria, voz), `js/ui/` (home, quiz, cards,
+  study-views = mais/plano/métodos/progresso, essay, settings, onboarding, session). `js/modules/` (hearing, voice,
+  attach, device, sounds) são os do JARVIS. Suba `VERSION` em `public/sw.js` quando mudar arquivos do navegador.
+- Logo: `public/icons/icon.svg` (passarinho com capelo sobre livro aberto com batimento cardíaco). PNGs: `npm run icons`.
+
+## Estado (28/11/2026)
+- Versão 1.0.0 criada a partir da tecnologia do JARVIS (cópia do código; o repositório do JARVIS não foi tocado).
+- Primeiro acesso: nome → objetivo (curso, universidades, data da prova, horas, dias, língua, nível) →
+  questionário de estilo → chaves grátis (ou do JARVIS) → plano montado.
+
+## Pendências / próximos passos possíveis
+- Testar no celular real: Whisper, foto de questão pelo Gemini, correção de redação por foto, geração de questões.
+- Confirmar o nome da IA/estudante com o usuário (o app deixa trocar: Configurações → Perfil → Nome da IA).
+- Ideias: ativação por palmas/nome (o JARVIS tem; aqui ficou de fora de propósito), simulado completo por área com
+  TRI estimada, estatísticas por competência da redação ao longo do tempo.
