@@ -8,9 +8,23 @@ import path from 'node:path';
 import { DATA_DIR } from './paths.js';
 
 let cachedKey = null;
+/**
+ * Chave fixa do servidor (PITOQUINHA_SECRET_KEY). Tolerante a cópia "suja" no celular: espaços e
+ * quebras de linha no meio são ignorados; se não for 64 hex, deriva uma chave de 256 bits do texto
+ * (SHA-256). Assim a chave NUNCA vira aleatória quando foi definida — o que fazia o servidor na
+ * internet esquecer as chaves da IA a cada reinício.
+ */
+export function envSecret() {
+  const raw = String(process.env.PITOQUINHA_SECRET_KEY || '').replace(/\s+/g, '');
+  if (/^[0-9a-f]{64}$/i.test(raw)) return Buffer.from(raw, 'hex');
+  if (raw.length >= 16) return crypto.createHash('sha256').update(raw).digest();
+  return null;
+}
+export const hasEnvSecret = () => !!envSecret();
 function key() {
   if (cachedKey) return cachedKey;
-  if (/^[0-9a-f]{64}$/i.test(process.env.PITOQUINHA_SECRET_KEY || '')) return (cachedKey = Buffer.from(process.env.PITOQUINHA_SECRET_KEY, 'hex'));
+  const env = envSecret();
+  if (env) return (cachedKey = env);
   const file = path.join(DATA_DIR, '.secret.key');
   if (!fs.existsSync(file)) fs.writeFileSync(file, crypto.randomBytes(32).toString('hex'), { mode: 0o600 });
   return (cachedKey = Buffer.from(fs.readFileSync(file, 'utf8').trim(), 'hex'));

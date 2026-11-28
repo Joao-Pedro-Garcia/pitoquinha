@@ -280,7 +280,8 @@ function updateBanner() {
   if (!serverReachable) { b.textContent = '⚠️ Sem conexão com a Pitoquinha. Ela está ligada no Termux?'; b.hidden = false; }
   else if (!navigator.onLine) { b.textContent = '📡 Sem internet: a IA não responde, mas Revisão, Plano e o banco de questões funcionam.'; b.hidden = false; }
   else if (app.status && !app.status.llm?.configured && app.profile?.onboarded) {
-    if (!app.me || app.me.role === 'admin') b.innerHTML = '🔑 Conecte a IA grátis em <a href="#" data-go="settings">Configurações</a> para conversar e criar questões.';
+    if ((!app.me || app.me.role === 'admin') && app.status.keysLost) b.innerHTML = '🔑 As chaves da IA salvas não puderam ser abertas (a chave de criptografia do servidor mudou). Cole de novo em <a href="#" data-go="settings">Configurações</a>.';
+    else if (!app.me || app.me.role === 'admin') b.innerHTML = '🔑 Conecte a IA grátis em <a href="#" data-go="settings">Configurações</a> para conversar e criar questões.';
     else b.textContent = '🔑 A IA ainda não foi ligada. Peça ao administrador da Pitoquinha para conectar as chaves grátis.';
     b.hidden = false;
   }

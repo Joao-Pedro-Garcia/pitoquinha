@@ -58,3 +58,17 @@ test('cabeçalhos de segurança presentes', async () => {
   assert.match(r.headers.get('content-security-policy'), /default-src 'self'/);
   assert.equal(r.headers.get('x-frame-options'), 'DENY');
 });
+
+test('chave fixa do servidor copiada "suja" (espaço/quebra de linha no meio) continua a MESMA chave', async () => {
+  const { envSecret } = await import('../server/core/secrets.js');
+  const hex = 'a'.repeat(32) + 'b'.repeat(32);
+  process.env.PITOQUINHA_SECRET_KEY = hex;
+  const clean = envSecret();
+  process.env.PITOQUINHA_SECRET_KEY = ` ${hex.slice(0, 40)}\n${hex.slice(40)}  `;
+  assert.deepEqual(envSecret(), clean);
+  process.env.PITOQUINHA_SECRET_KEY = 'uma frase qualquer bem comprida';
+  assert.equal(envSecret().length, 32, 'texto que não é hex vira chave de 256 bits estável');
+  process.env.PITOQUINHA_SECRET_KEY = 'curta';
+  assert.equal(envSecret(), null);
+  delete process.env.PITOQUINHA_SECRET_KEY;
+});

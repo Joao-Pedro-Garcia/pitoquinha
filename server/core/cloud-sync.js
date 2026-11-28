@@ -15,6 +15,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { DATA_DIR } from './paths.js';
 import { onSave, clearCache } from './store.js';
+import { hasEnvSecret } from './secrets.js';
 import { log } from './logger.js';
 
 const API = () => (process.env.PITOQUINHA_SYNC_API || 'https://api.github.com').replace(/\/$/, '');
@@ -27,7 +28,7 @@ export const syncStatus = () => ({ enabled: enabled(), repo: enabled() ? cfg().r
 /** Arquivos que vão para a nuvem (tudo de data/ e data/users/, menos logs, backups e — sem chave fixa — as chaves). */
 export function collect() {
   const files = {};
-  const skip = new Set(process.env.PITOQUINHA_SECRET_KEY ? [] : ['ai-online.json']);
+  const skip = new Set(hasEnvSecret() ? [] : ['ai-online.json']);
   for (const f of fs.existsSync(DATA_DIR) ? fs.readdirSync(DATA_DIR) : []) {
     if (/^[\w-]+\.json$/.test(f) && !skip.has(f) && fs.statSync(path.join(DATA_DIR, f)).isFile()) files[f] = fs.readFileSync(path.join(DATA_DIR, f), 'utf8');
   }
