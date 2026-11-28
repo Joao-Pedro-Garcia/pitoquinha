@@ -309,3 +309,27 @@ test('chaves do JARVIS: acha no celular, lê sem mexer e importa testando de ver
   assert.ok(!mine.includes('gsk_chaveDoJarvis'), 'na Pitoquinha a chave fica criptografada');
   groq.removeKey(); (await import('../server/brain/ai/gemini.js')).removeKey();
 });
+
+test('conferência: questão cujo gabarito outra IA não confirma é descartada; pede questões extras para compensar', async () => {
+  process.env.GROQ_API_KEY = 'gsk_teste_1234567890abcdefghijklmn';
+  const mk = (t) => ({ statement: `Texto-base ${t} com um comando claro e completo.`, options: ['certa', 'b', 'c', 'd', 'e'], answer: 'A', explanation: 'x', topic: 'Óptica' });
+  let call = 0; let asked = '';
+  const m = mockFetch([['/models', () => new Response(JSON.stringify({ data: [{ id: 'llama-3.3-70b-versatile' }] }))], ['/chat/completions', (u, o) => {
+    call++;
+    const body = JSON.parse(o.body);
+    const user = body.messages.at(-1).content;
+    if (call === 1) { asked = user; return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ questions: [mk('um'), mk('dois'), mk('tres')] }) } }] })); }
+    // revisora: acerta a 1ª e a 3ª, erra a 2ª
+    const letters = [...user.matchAll(/Questão (\d+):[\s\S]*?(?=Questão \d+:|$)/g)].map((b) => (b[0].match(/([A-E])\) certa/) || [])[1]);
+    const respostas = letters.map((l, i) => ({ i, letra: i === 1 ? (l === 'A' ? 'B' : 'A') : l }));
+    return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ respostas }) } }] }));
+  }]]);
+  try {
+    const r = await quiz.generate({ subject: 'fisica', n: 2 });
+    assert.match(asked, /Crie 3 questão/, 'pediu 1 a mais');
+    assert.equal(r.questions.length, 2);
+    assert.deepEqual(r.verified, { kept: 2, dropped: 1 });
+    assert.ok(r.questions.every((q) => q.verified === true));
+    assert.ok(!r.questions.some((q) => /dois/.test(q.statement)), 'a de gabarito duvidoso saiu');
+  } finally { m.restore(); delete process.env.GROQ_API_KEY; }
+});

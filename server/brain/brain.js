@@ -13,7 +13,10 @@ import { getPersonality, systemPrompt } from './personality.js';
 import * as llm from './llm.js';
 import * as autoMemory from './auto-memory.js';
 import * as vision from './vision.js';
-import { guessSubject, SUBJECTS, validSubject } from '../study/catalog.js';
+import { SUBJECTS, validSubject } from '../study/catalog.js';
+import { classify, subjectOf, clean } from './router.js';
+import { METHODS } from '../study/methods.js';
+import * as essay from '../study/essay.js';
 import { validMethod } from '../study/methods.js';
 import * as learner from '../study/learner.js';
 import * as cards from '../study/flashcards.js';
@@ -28,10 +31,10 @@ export function moduleResult(r) {
 
 /** Tom da mensagem: desabafo / urgente / estudo / normal. */
 export function detectMode(text) {
-  const n = normalize(text);
+  const n = clean(text);
   if (/\b(socorro|emergencia|desmai\w*|nao consigo respirar|sangrando muito|overdose|infarto|avc|me matar|suicid\w*|tirar minha vida)\b/.test(n)) return 'urgente';
-  if (/\b(ansios\w*|ansiedade|cansad\w*|desanimad\w*|triste|chorando|nao aguento|desistir|burra|incapaz|medo de nao passar|pressao|estressad\w*|sobrecarregad\w*|nao vou conseguir)\b/.test(n)) return 'desabafo';
-  if (guessSubject(n) || /\b(explica\w*|como (calcul|resolv|faz)\w*|o que (e|sao)|por que|qual a diferenca|resum\w*|questao|exercicio|materia|conteudo|formula)\b/.test(n)) return 'estudo';
+  if (/\b(ansios\w*|ansiedade|cansad\w*|desanimad\w*|triste|chorando|nao aguento|desistir|burra|burro|incapaz|medo de nao passar|pressao|estressad\w*|sobrecarregad\w*|nao vou conseguir|nao vou passar|chorei|chorando|chorar|sem forcas?|sem energia|esgotad\w*|desistir|vou desistir|to mal|me sinto mal|frustrad\w*|inutil)\b/.test(n)) return 'desabafo';
+  if (subjectOf(clean(text)) || /\b(explica\w*|como (calcul|resolv|faz)\w*|o que (e|sao)|por que|qual a diferenca|resum\w*|questao|exercicio|materia|conteudo|formula)\b/.test(n)) return 'estudo';
   return 'normal';
 }
 
@@ -53,14 +56,14 @@ const NO_AI = 'Ainda não tenho uma IA conectada para conversar. É grátis e le
 
 async function converse(text, ctx, mode) {
   const { sess } = ctx;
-  const subject = guessSubject(normalize(text));
+  const subject = subjectOf(clean(text));
   await llm.refresh().catch(() => {});
   if (!llm.available()) return moduleResult({ intent: 'conversation.noai', text: mode === 'urgente' ? `${EMERGENCY}\n\n${NO_AI}` : NO_AI, success: mode === 'urgente', source: 'local', subject });
   const p = getPersonality();
   const isLocal = llm.kind() === 'local';
   const system = isLocal
     ? `Você é ${p.nome}, tutora de estudos para o ENEM${p.nome_usuario ? ` de ${p.nome_usuario}` : ''}. Responda em português do Brasil, curto, correto e gentil. Se não souber, diga.`
-    : systemPrompt(p, { mode, method: ctx.method, learner: learner.contextForAI(), memory: memory.contextSnippet(), subjectHint: subject ? SUBJECTS[subject].name : '', now: `${formatDateLong()}, ${formatTimeSpoken().text}` });
+    : systemPrompt(p, { mode, method: ctx.method, learner: learner.contextForAI(), memory: memory.contextSnippet(), subjectHint: subject ? SUBJECTS[subject].name : '', subject, voice: ctx.source === 'voice', now: `${formatDateLong()}, ${formatTimeSpoken().text}` });
   // Problema de exatas (com números/contas): modelo de raciocínio, que erra menos conta.
   const strong = !isLocal && ['matematica', 'fisica', 'quimica'].includes(subject) && /\d/.test(text);
   const needsWeb = /\b(nota de corte|edital|inscric\w+|data do enem|quando (e|sera) o enem|cronograma|sisu \d{4}|resultado do|noticia|hoje|atual\w*|ultim\w+|recente\w*)\b/.test(normalize(text));
@@ -86,49 +89,75 @@ async function converse(text, ctx, mode) {
 }
 
 // ---------------------------------------------------------------- pedidos diretos
-const REMIND_RE = /^(?:pitoquinha[, ]+)?(?:me )?(?:lembr[ea]r?|avis[ae]r?)(?: me)?\s+(?:de |que |para |pra )?(.+)$/i;
-
+// Quem decide O QUE ela quer é o router.js (testado com centenas de frases de estudante);
+// aqui só executamos.
 async function directCommand(text, ctx) {
-  const n = normalize(text).replace(/^pitoquinha[, ]+/, '');
-  // Lembrete: "me lembra de revisar genética amanhã às 19h"
-  const rm = text.match(REMIND_RE);
-  if (rm && /\b(lembr|avis)/.test(n)) {
-    const w = parseWhen(normalize(rm[1]));
-    const what = (w ? w.rest : normalize(rm[1])).replace(/^(de|que|para|pra)\s+/, '').trim();
-    if (what.length < 2) return moduleResult({ intent: 'task.ask', text: 'Claro! Do que eu te lembro, e quando? Ex.: "me lembra de revisar genética amanhã às 19h".' });
-    if (memory.detectSensitive(what)) return moduleResult({ intent: 'task.add', text: 'Isso parece ter dados sensíveis. Por segurança, não vou guardar.', success: false });
-    const label = what.charAt(0).toUpperCase() + what.slice(1);
-    const task = tasks.add(label, w ? { dueAt: w.date.toISOString(), hasTime: w.hasTime } : {});
-    const t = w ? `Combinado! Vou te lembrar ${w.label}: ${label}.` : `Anotei: ${label}. Se quiser horário, diga por exemplo "amanhã às 19h".`;
-    return moduleResult({ intent: 'task.add', module: 'LEMBRETES', text: t, data: { task } });
+  const c = classify(text);
+  switch (c.kind) {
+    case 'reminder': {
+      const w = parseWhen(c.what);
+      const what = (w ? w.rest : c.what).replace(/^(de|que|para|pra|me|eu)\s+/, '').replace(/\s+(de|que|pra|para)$/, '').trim();
+      if (what.length < 2 && !w) return moduleResult({ intent: 'task.ask', module: 'LEMBRETES', text: 'Claro! Do que eu te lembro, e quando? Ex.: "me lembra de revisar genética amanhã às 19h".' });
+      if (memory.detectSensitive(what)) return moduleResult({ intent: 'task.add', text: 'Isso parece ter dados sensíveis. Por segurança, não vou guardar.', success: false });
+      const label = what ? what.charAt(0).toUpperCase() + what.slice(1) : 'Hora de estudar!';
+      const task = tasks.add(label, w ? { dueAt: w.date.toISOString(), hasTime: w.hasTime } : {});
+      const t = w ? `Combinado! Vou te lembrar ${w.label}: ${label}. ⏰` : `Anotei: ${label}. Se quiser horário, diga por exemplo "amanhã às 19h".`;
+      return moduleResult({ intent: 'task.add', module: 'LEMBRETES', text: t, data: { task } });
+    }
+    case 'cards': {
+      const lastAnswer = [...ctx.sess.history].reverse().find((h) => h.role === 'assistant')?.content || '';
+      try {
+        const made = await cards.generate(c.fromLast && lastAnswer ? { text: lastAnswer, n: c.n || 8 } : { topic: c.topic || '', subject: c.subject, n: c.n || 8 });
+        return moduleResult({ intent: 'study.cards', module: 'REVISÃO', text: `Prontinho: criei ${made.length} flashcards${c.topic && !c.fromLast ? ` sobre ${c.topic}` : ''}. Eles já estão na aba Revisão e voltam no dia certo para você revisar. 🃏`, ui: { panel: 'cards' } });
+      } catch (err) { return moduleResult({ intent: 'study.cards', module: 'REVISÃO', text: `Não consegui criar os flashcards agora (${err.message}).`, success: false }); }
+    }
+    case 'exam': {
+      const label = { natureza: 'de Ciências da Natureza', matematica: 'de Matemática', linguagens: 'de Linguagens', humanas: 'de Ciências Humanas', dia1: 'do 1º dia', dia2: 'do 2º dia', mini: 'rápido (20 questões)' }[c.type] || '';
+      return moduleResult({ intent: 'study.exam', module: 'SIMULADO', text: `Bora fazer um simulado ${label} com tempo de prova! Escolha o tipo na tela de simulados. 📝`.replace('  ', ' '), ui: { panel: 'exam', type: c.type } });
+    }
+    case 'quiz': {
+      const about = c.topic || (c.subject ? SUBJECTS[c.subject].name : c.area ? `${c.area}` : '');
+      return moduleResult({ intent: 'study.quiz', module: 'QUESTÕES', text: `Bora! Separando ${c.n} ${c.n === 1 ? 'questão' : 'questões'}${about ? ` de ${about}` : ''}${c.difficulty ? ` (${c.difficulty === 'dificil' ? 'difíceis' : 'fáceis'})` : ''} no estilo ENEM…`, subject: c.subject, ui: { panel: 'quiz', subject: c.subject, area: c.area, topic: c.topic, n: c.n, difficulty: c.difficulty } });
+    }
+    case 'plan': {
+      const day = planner.todayBlocks();
+      if (day.rest || !day.blocks.length) return moduleResult({ intent: 'plan.today', module: 'PLANO', text: 'Hoje é dia de descanso no seu plano. Se quiser, faça só a revisão dos flashcards (15 minutinhos). 💤', ui: { panel: c.week ? 'plan' : 'home' } });
+      const lines = day.blocks.map((b) => `${b.done ? '✅' : '•'} ${b.title}${b.subject && b.subject !== 'redacao' ? ` — ${b.topic}` : ''} (${b.minutes} min, ${b.methodName})`);
+      const left = day.blocks.filter((b) => !b.done).length;
+      return moduleResult({ intent: 'plan.today', module: 'PLANO', text: `Seu plano de hoje (${day.name}):\n${lines.join('\n')}\n\n${left ? `Faltam ${left} bloco(s). Toque num bloco na tela inicial para começar.` : 'Missão de hoje cumprida! 🎉'}`, ui: { panel: c.week ? 'plan' : 'home' } });
+    }
+    case 'progress': {
+      const st = learner.streakInfo();
+      const ms = learner.masterySummary();
+      const weak = ms.weak.slice(0, 3).map((t) => `${t.topic} (${SUBJECTS[t.subject]?.name}, ${t.mastery}%)`);
+      const best = ms.subjects.slice().sort((a2, b2) => b2.mastery - a2.mastery)[0];
+      const parts = [
+        `🔥 ${st.streak} dia(s) seguido(s) · ${st.totalQuestions} questões${st.accuracy != null ? ` com ${st.accuracy}% de acertos` : ''} · ${Math.round(st.totalMinutes / 6) / 10}h de sessões.`,
+        best && best.seen >= 3 ? `Seu ponto forte agora: ${best.name} (${best.mastery}%).` : '',
+        weak.length ? `Para reforçar: ${weak.join('; ')}.` : 'Ainda tenho poucos dados: faça algumas questões para eu achar seus pontos fracos.',
+      ].filter(Boolean);
+      return moduleResult({ intent: 'study.progress', module: 'PROGRESSO', text: parts.join('\n'), ui: { panel: 'progress' } });
+    }
+    case 'method': {
+      const r = learner.methodRanking();
+      const tested = r.methods.filter((m) => m.n > 0);
+      const t = !tested.length
+        ? `Ainda estou descobrindo! Faltam ${r.untested} dos 10 métodos para testar com você. Comece um bloco da Missão de hoje e, no fim, me dê a nota da sessão — é assim que eu descubro o seu jeito de aprender.`
+        : `${r.discovery ? 'Até agora' : 'Pelo que você me mostrou'}, o que mais funciona para você é ${METHODS[tested[0].id].emoji} ${METHODS[tested[0].id].name} (${tested[0].score}/100${tested[0].accuracy != null ? `, ${tested[0].accuracy}% de acertos no teste do fim` : ''}).${tested[1] ? ` Em seguida: ${METHODS[tested[1].id].name}.` : ''}${r.discovery ? ` Ainda faltam ${r.untested} método(s) para testar — pode ter um ainda melhor.` : ''}`;
+      return moduleResult({ intent: 'study.method', module: 'MÉTODOS', text: t, ui: { panel: 'methods' } });
+    }
+    case 'essay': {
+      if (c.withText) {
+        try {
+          const r = await essay.correct({ text });
+          const comps = r.competencias.map((x) => `C${x.n} ${x.name}: ${x.nota}`).join(' · ');
+          return moduleResult({ intent: 'essay.correct', module: 'REDAÇÃO', subject: 'redacao', text: `Nota estimada: ${r.total}/1000\n${comps}\n\n${r.resumo}${r.melhorias.length ? `\n\nPara subir a nota:\n${r.melhorias.map((m) => `- ${m}`).join('\n')}` : ''}\n\nA correção completa ficou salva na aba Redação.` });
+        } catch (err) { return moduleResult({ intent: 'essay.correct', module: 'REDAÇÃO', text: `Não consegui corrigir agora (${err.message}). Tente pela aba Redação.`, success: false, ui: { panel: 'essay' } }); }
+      }
+      return moduleResult({ intent: 'essay.open', module: 'REDAÇÃO', subject: 'redacao', text: c.theme ? 'Abrindo a Redação: toque em "✨ Sugerir" para eu criar um tema inédito no estilo ENEM. ✍️' : 'Abrindo a Redação! Escreva ou tire uma foto da folha que eu corrijo pelas 5 competências do ENEM. ✍️', ui: { panel: 'essay' } });
+    }
+    default: return null;
   }
-  // Flashcards: "cria flashcards sobre ciclo de Krebs" / "faz flashcards disso"
-  const fc = n.match(/\b(?:cria|crie|criar|faz|faca|fazer|gera|gere|gerar|monta|monte)\s+(?:uns |alguns |\d+ )?(?:flash ?cards?|cartoes|cartões)(?:\s+(?:sobre|de|do|da|disso|dessa|desse)\s*(.*))?$/);
-  if (fc) {
-    const about = (fc[1] || '').trim();
-    const lastAnswer = [...ctx.sess.history].reverse().find((h) => h.role === 'assistant')?.content || '';
-    const fromLast = !about || /^(isso|disso|essa|esse|essa explicacao|o que voce explicou)$/.test(about);
-    try {
-      const made = await cards.generate(fromLast && lastAnswer ? { text: lastAnswer } : { topic: about });
-      return moduleResult({ intent: 'study.cards', module: 'REVISÃO', text: `Prontinho: criei ${made.length} flashcards${about && !fromLast ? ` sobre ${about}` : ''}. Eles já estão na aba Revisão e voltam no dia certo para você revisar. 🃏`, ui: { panel: 'cards' } });
-    } catch (err) { return moduleResult({ intent: 'study.cards', module: 'REVISÃO', text: `Não consegui criar os flashcards agora (${err.message}).`, success: false }); }
-  }
-  // Questões: "me dá 5 questões de genética", "quero treinar estequiometria"
-  const qm = n.match(/\b(?:me da|me de|quero|manda|gera|gere|cria|crie|faz|faca|bora|vamos)\s+(?:fazer\s+|treinar\s+|resolver\s+)?(?:(\d{1,2})\s+)?(?:questoes|questao|exercicios|simulado)\s*(?:de|sobre|do|da)?\s*(.*)$/);
-  if (qm) {
-    const about = (qm[2] || '').trim();
-    const subject = Object.keys(SUBJECTS).find((id) => normalize(SUBJECTS[id].name) === about) || guessSubject(about) || null;
-    const topic = subject && normalize(SUBJECTS[subject].name) !== about ? about : null;
-    return moduleResult({ intent: 'study.quiz', module: 'QUESTÕES', text: `Bora! Separando ${qm[1] || 5} questões${about ? ` de ${about}` : ''} no estilo ENEM…`, ui: { panel: 'quiz', subject, topic, n: Math.min(10, Number(qm[1]) || 5), simulado: /simulado/.test(n) } });
-  }
-  // Plano do dia
-  if (/\b(o que (eu )?(estudo|vou estudar|devo estudar)( hoje)?|meu plano|plano de (hoje|estudos?)|missao do dia|o que tem pra hoje)\b/.test(n)) {
-    const day = planner.todayBlocks();
-    if (day.rest || !day.blocks.length) return moduleResult({ intent: 'plan.today', module: 'PLANO', text: 'Hoje é dia de descanso no seu plano. Se quiser, faça só a revisão dos flashcards (15 minutinhos). 💤', ui: { panel: 'plan' } });
-    const lines = day.blocks.map((b) => `${b.done ? '✅' : '•'} ${b.title}${b.subject && b.subject !== 'redacao' ? ` — ${b.topic}` : ''} (${b.minutes} min, ${b.methodName})`);
-    return moduleResult({ intent: 'plan.today', module: 'PLANO', text: `Seu plano de hoje (${day.name}):\n${lines.join('\n')}\n\nToque em um bloco na tela inicial para começar.`, ui: { panel: 'home' } });
-  }
-  return null;
 }
 
 /**
@@ -148,7 +177,7 @@ export async function processInput(raw, { sessionId = 'default', source = 'text'
   let result = null;
   if (media) {
     const v = await vision.answer(text, media, sess, { method: ctx.method });
-    result = moduleResult({ intent: 'conversation.vision', module: 'VISÃO', success: v.ok, text: v.text, source: v.source, subject: v.subject || guessSubject(normalize(text)) });
+    result = moduleResult({ intent: 'conversation.vision', module: 'VISÃO', success: v.ok, text: v.text, source: v.source, subject: v.subject || subjectOf(clean(text)) });
   } else {
     result = await directCommand(text, ctx);
     if (!result) result = await converse(text, ctx, mode);

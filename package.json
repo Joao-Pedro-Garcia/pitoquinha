@@ -1,6 +1,6 @@
 {
   "name": "pitoquinha",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Pitoquinha — IA de estudos para o ENEM e vestibulares (Medicina em universidade pública): voz, fotos de questões, 10 métodos adaptativos, flashcards, redação",
   "type": "module",
   "main": "server/index.js",
@@ -14,7 +14,8 @@
     "backup": "node scripts/backup-data.js",
     "celular": "sh scripts/celular.sh",
     "nuvem:enviar": "node scripts/cloud-push.js",
-    "online": "sh scripts/online.sh"
+    "online": "sh scripts/online.sh",
+    "avaliar": "node scripts/avaliar.js"
   },
   "engines": {
     "node": ">=18.17"

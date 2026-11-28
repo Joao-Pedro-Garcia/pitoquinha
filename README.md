@@ -96,6 +96,7 @@ JARVIS”**: ela copia as chaves (testando cada uma) e o JARVIS continua intacto
 
 - Node puro (ESM, sem build, sem dependências). `npm start` → http://localhost:3001
 - `npm test` → testes unitários (node:test).
+- `npm run avaliar` → **prova com a IA de verdade** (roda no celular): dezenas de perguntas de estudante, nota e relatório `relatorio-avaliacao.md`.
 - `npm run nuvem:enviar` → manda os dados do celular para a cópia na nuvem (veja docs/HOSPEDAGEM.md).
 - `npm run e2e` → navegador real (Playwright, tela de celular) com **IA simulada** (`tests/e2e/mock-ai.js`).
 - Estrutura: `server/study/` (catálogo do ENEM, métodos, motor adaptativo, flashcards, questões,

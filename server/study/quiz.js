@@ -67,7 +67,7 @@ function store(questions, meta) {
   return out;
 }
 
-const publicQ = (q) => ({ id: q.id, subject: q.subject, subjectName: SUBJECTS[q.subject]?.name, topic: q.topic, difficulty: q.difficulty, statement: q.statement, options: q.options, source: q.source });
+const publicQ = (q) => ({ id: q.id, subject: q.subject, subjectName: SUBJECTS[q.subject]?.name, topic: q.topic, difficulty: q.difficulty, statement: q.statement, options: q.options, source: q.source, verified: q.verified ?? null });
 
 /** Questões do banco próprio (sem IA), sem repetir as já respondidas por último quando possível. */
 function fromBank({ subject, area, n }) {
@@ -104,21 +104,57 @@ export async function generate({ subject = null, area = null, topic = null, diff
   if (subject === 'redacao') throw Object.assign(new Error('Redação se treina na aba Redação (com correção pelas 5 competências).'), { status: 400 });
   const tp = topic ? String(topic).slice(0, 80) : pickTopic(subject);
   const diff = DIFFICULTIES[difficulty] ? difficulty : autoDifficulty(subject, tp);
+  // pede uma ou duas a mais: as que não passarem na conferência são descartadas
+  const spare = process.env.PITOQUINHA_VERIFY_QUESTIONS === '0' ? 0 : Math.min(10 - n, Math.max(1, Math.ceil(n / 4)));
   try {
     const { data, via } = await askJSON({
       system: SYSTEM(p),
-      user: `Crie ${n} questão(ões) de ${SUBJECTS[subject].name}, assunto: ${tp}. Dificuldade: ${DIFFICULTIES[diff]}${p.level === 'iniciante' ? ' (a estudante está começando: linguagem acessível)' : ''}. Varie os contextos.`,
-      maxTokens: 900 * n + 600,
+      user: `Crie ${n + spare} questão(ões) de ${SUBJECTS[subject].name}, assunto: ${tp}. Dificuldade: ${DIFFICULTIES[diff]}${p.level === 'iniciante' ? ' (a estudante está começando: linguagem acessível)' : ''}. Varie os contextos.`,
+      maxTokens: 900 * (n + spare) + 600,
       strong: ['matematica', 'fisica', 'quimica'].includes(subject),
     });
-    const qs = (Array.isArray(data?.questions) ? data.questions : []).map(validQuestion).filter(Boolean).slice(0, n).map((q) => shuffleOptions(q));
+    let qs = (Array.isArray(data?.questions) ? data.questions : []).map(validQuestion).filter(Boolean).slice(0, n + spare).map((q) => shuffleOptions(q));
     if (!qs.length) throw new Error('a IA não criou questões válidas');
-    const saved = store(qs, { subject, topic: tp, difficulty: diff, source: via === 'local' ? 'ia-local' : 'ia' });
-    return { questions: saved.map(publicQ), subject, topic: tp, difficulty: diff, source: 'ia' };
+    // Conferência: outro "professor" resolve sem ver o gabarito; gabarito duvidoso → questão descartada.
+    const check = await verifyQuestions(qs, subject);
+    if (check.checked) {
+      const kept = qs.filter((q, i) => check.ok[i]);
+      if (kept.length) qs = kept; // se TODAS discordarem, algo deu errado na conferência: fica com as originais
+    }
+    qs = qs.slice(0, n);
+    const saved = store(qs.map((q, i) => ({ ...q, verified: check.checked ? true : null, _i: i })).map(({ _i, ...q }) => q), { subject, topic: tp, difficulty: diff, source: via === 'local' ? 'ia-local' : 'ia' });
+    return { questions: saved.map(publicQ), subject, topic: tp, difficulty: diff, source: 'ia', verified: check.checked ? { kept: qs.length, dropped: check.dropped } : null };
   } catch (err) {
     log.warn('estudo', `Gerar questões falhou: ${err.message}`);
     const bank = fromBank({ subject, area, n });
     return { questions: bank.map(publicQ), subject, topic: tp, difficulty: diff, source: 'banco', warning: `Não consegui criar questões novas agora (${err.message}). Separei questões do banco próprio da Pitoquinha.` };
+  }
+}
+
+/**
+ * CONFERÊNCIA DAS QUESTÕES: pede para a IA (modelo de raciocínio em exatas) resolver cada questão
+ * SEM o gabarito. Fica só a questão em que a resposta dela bate com o gabarito. Se a conferência
+ * falhar (sem internet, limite), as questões seguem sem a marca de conferidas.
+ */
+export async function verifyQuestions(qs, subject) {
+  if (process.env.PITOQUINHA_VERIFY_QUESTIONS === '0' || !qs.length) return { checked: false, ok: qs.map(() => true), dropped: 0 };
+  try {
+    const { data } = await askJSON({
+      system: 'Você é uma professora revisora de questões do ENEM. Resolva cada questão com cuidado (faça as contas), escolhendo UMA alternativa. Não explique.',
+      user: `Resolva as questões abaixo. Formato: {"respostas":[{"i":0,"letra":"A"}, ...]}\n\n${qs.map((q, i) => `Questão ${i}:\n${q.statement}\n${q.options.map((o, k) => `${LETTERS[k]}) ${o}`).join('\n')}`).join('\n\n')}`,
+      maxTokens: 400 + 120 * qs.length,
+      strong: ['matematica', 'fisica', 'quimica'].includes(subject),
+      timeoutMs: 60000,
+    });
+    const got = new Map((Array.isArray(data?.respostas) ? data.respostas : []).map((r) => [Number(r.i), String(r.letra || '').trim().toUpperCase().slice(0, 1)]));
+    if (!got.size) return { checked: false, ok: qs.map(() => true), dropped: 0 };
+    const ok = qs.map((q, i) => got.get(i) === q.answer);
+    const dropped = ok.filter((x) => !x).length;
+    if (dropped) log.info('estudo', `Conferência: ${dropped} de ${qs.length} questão(ões) descartada(s) por gabarito duvidoso`);
+    return { checked: true, ok, dropped };
+  } catch (err) {
+    log.warn('estudo', `Conferência das questões não rodou: ${err.message}`);
+    return { checked: false, ok: qs.map(() => true), dropped: 0 };
   }
 }
 

@@ -13,7 +13,8 @@ let last = { subject: '', area: '', topic: '', difficulty: 'auto', n: 5, simulad
 export async function renderQuiz(el, opts = {}) {
   await loadCatalog();
   if (opts.tab === 'errors') return renderErrors(el);
-  if (opts.subject !== undefined || opts.topic) last = { ...last, subject: opts.subject || '', topic: opts.topic || '', area: '' };
+  if (opts.subject !== undefined || opts.topic || opts.area) last = { ...last, subject: opts.subject || '', topic: opts.topic || '', area: opts.area || '' };
+  if (opts.difficulty) last.difficulty = opts.difficulty; else if (opts.autoStart) last.difficulty = 'auto';
   if (opts.n) last.n = opts.n;
   if (opts.simulado !== undefined) last.simulado = !!opts.simulado;
   if (opts.autoStart) return start(el, last);
@@ -84,7 +85,7 @@ function renderQuestion(el) {
     <div class="view-title"><h2>${st.simulado ? '⏱️ Simulado' : '✅ Treino'}</h2>${st.simulado ? `<span class="pill warn timer-pill" id="q-timer">${fmt(st.deadline - Date.now())}</span>` : `<button class="btn small ghost" type="button" id="q-quit">Sair</button>`}</div>
     <div class="progress-dots">${st.questions.map((x, i) => `<i class="${i === st.i ? 'cur' : st.answers[x.id] ? (st.answers[x.id].correct ? 'ok' : 'bad') : st.picks[x.id] ? 'cur' : ''}"></i>`).join('')}</div>
     <div class="card qcard">
-      <div class="qmeta"><span class="pill prim">${esc(c.subjects[q.subject]?.emoji || '')} ${esc(q.subjectName || '')}</span>${q.topic ? `<span class="pill">${esc(q.topic)}</span>` : ''}${q.difficulty ? `<span class="pill">${esc({ facil: 'fácil', media: 'média', dificil: 'difícil' }[q.difficulty] || q.difficulty)}</span>` : ''}<span class="pill">${st.i + 1}/${st.questions.length}</span></div>
+      <div class="qmeta"><span class="pill prim">${esc(c.subjects[q.subject]?.emoji || '')} ${esc(q.subjectName || '')}</span>${q.topic ? `<span class="pill">${esc(q.topic)}</span>` : ''}${q.difficulty ? `<span class="pill">${esc({ facil: 'fácil', media: 'média', dificil: 'difícil' }[q.difficulty] || q.difficulty)}</span>` : ''}${q.verified ? '<span class="pill ok" title="Outra IA resolveu sem ver o gabarito e chegou na mesma resposta">✓ conferida</span>' : ''}<span class="pill">${st.i + 1}/${st.questions.length}</span></div>
       <div class="statement">${esc(q.statement)}</div>
       <div class="opts">${q.options.map((o, i) => {
         const l = L[i];

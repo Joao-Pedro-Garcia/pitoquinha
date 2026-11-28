@@ -151,8 +151,14 @@ async function ask(text, { source = 'text', media = null, show = true } = {}) {
   busy = false;
   typing.remove();
   addMsg('pito', res.text, { source: res.source, actions: /^conversation/.test(res.intent || '') && res.success !== false && (res.text || '').length > 160, subject: res.subject });
-  if (res.ui?.panel === 'quiz') go('quiz', { subject: res.ui.subject, topic: res.ui.topic, n: res.ui.n, simulado: res.ui.simulado, autoStart: true });
+  if (res.ui?.panel === 'quiz') go('quiz', { subject: res.ui.subject, area: res.ui.area, topic: res.ui.topic, n: res.ui.n, difficulty: res.ui.difficulty, autoStart: true });
   else if (res.ui?.panel === 'cards') refreshBadges();
+  // Outras telas: um botão no balão (não tira ela da conversa sem pedir).
+  const PANEL_LABEL = { exam: '📝 Abrir simulados', progress: '📈 Ver meu progresso', methods: '🔬 Ver os métodos', essay: '✍️ Abrir a Redação', plan: '📅 Ver a semana', home: '🏠 Ver a missão de hoje', cards: '🃏 Revisar agora' };
+  if (res.ui?.panel && PANEL_LABEL[res.ui.panel]) {
+    const msgs = $('#transcript').querySelectorAll('.msg.pito'); const last = msgs[msgs.length - 1];
+    if (last) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn small'; b.style.marginTop = '8px'; b.textContent = PANEL_LABEL[res.ui.panel]; b.onclick = () => go(res.ui.panel); last.appendChild(b); }
+  }
   await say(res.speech || '', { fromVoice: source === 'voice' });
   if (getState() !== 'error') setState('standby');
 }

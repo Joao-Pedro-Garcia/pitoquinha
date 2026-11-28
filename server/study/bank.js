@@ -2,7 +2,9 @@
 // oficiais). Usado quando não há IA/internet e como base dos testes. A IA gera muitas outras.
 const Q = (subject, topic, difficulty, statement, options, answer, explanation) => ({ subject, topic, difficulty, statement, options, answer, explanation, source: 'banco' });
 
-export const BANK = [
+import { BANK2 } from './bank2.js';
+
+const BANK1 = [
   Q('biologia', 'Genética e hereditariedade', 'facil',
     'O albinismo é uma condição determinada por um alelo recessivo (a). Um casal em que os dois têm pigmentação normal, mas são heterozigotos (Aa), planeja ter um filho. Qual a probabilidade de essa criança ser albina?',
     ['0%', '25%', '50%', '75%', '100%'], 'B',
@@ -88,3 +90,5 @@ export const BANK = [
     ['subjetividade, individualidade e liberdade.', 'exterioridade, coercitividade e generalidade.', 'luta de classes e mais-valia.', 'ação social racional com relação a fins.', 'neutralidade e ausência de normas.'], 'B',
     'Fatos sociais são exteriores ao indivíduo, exercem coerção e são gerais na sociedade. Luta de classes é Marx; ação social é Weber.'),
 ];
+
+export const BANK = [...BANK1, ...BANK2];

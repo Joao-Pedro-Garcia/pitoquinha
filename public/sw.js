@@ -2,7 +2,7 @@
 // - Interface disponível offline (cache dos arquivos estáticos).
 // - Dados (/api/) NUNCA vêm do cache: nada antigo é mostrado como atual.
 // - Nova versão: fica "esperando" até o usuário tocar em "Atualizar".
-const VERSION = '1.2.0';
+const VERSION = '1.3.0';
 const CACHE = `pitoquinha-${VERSION}`;
 const ASSETS = ['/', '/index.html', '/css/pitoquinha.css', '/manifest.webmanifest', '/icons/icon.svg', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/maskable-512.png',
   '/js/app.js', '/js/core/bus.js', '/js/core/api.js', '/js/core/state.js', '/js/core/settings.js', '/js/core/logger.js',

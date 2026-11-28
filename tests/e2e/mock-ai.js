@@ -9,6 +9,16 @@ const Q = (n, topic) => ({ questions: Array.from({ length: n }, (_, i) => ({
 })) });
 
 function reply(system, user, hasImage) {
+  if (/revisora de questões/i.test(system)) {
+    const blocks = String(user).split(/Questão (\d+):/).slice(1);
+    const respostas = [];
+    for (let k = 0; k < blocks.length; k += 2) {
+      const lines = blocks[k + 1].split('\n');
+      const right = lines.find((l) => /A explicação correta do fenômeno/.test(l)) || '';
+      respostas.push({ i: Number(blocks[k]), letra: (right.match(/^([A-E])\)/) || [])[1] || 'A' });
+    }
+    return JSON.stringify({ respostas });
+  }
   if (/resumo da semana/i.test(system)) return 'Semana boa! Você manteve o ritmo e os acertos subiram. Foco da próxima semana: revisar os erros de Química.';
   if (/flashcards/i.test(user)) return JSON.stringify({ cards: [{ front: 'O que é mitose?', back: 'Divisão celular que gera duas células iguais.' }, { front: 'Onde ocorre a respiração celular?', back: 'Na mitocôndria.' }, { front: 'O que é meiose?', back: 'Divisão que gera 4 células com metade dos cromossomos.' }], topic: 'Citologia' });
   if (/questão\(ões\)|questoes|"questions"/i.test(system + user)) { const n = Number((user.match(/Crie (\d+)/) || [])[1] || 3); const t = (user.match(/assunto: ([^.]+)/) || [])[1] || 'geral'; return JSON.stringify(Q(n, t)); }

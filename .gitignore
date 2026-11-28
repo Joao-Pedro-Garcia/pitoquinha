@@ -6,3 +6,4 @@ certs/
 .DS_Store
 tests/e2e/screenshots/
 backups/
+relatorio-avaliacao.md

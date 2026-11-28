@@ -24,7 +24,7 @@ atualizado no fim de cada entrega ("Histórico recente" e "Pendências").
 - `npm start` → http://localhost:3001 (porta 3001; o JARVIS usa a 3000).
 - Celular: `sh scripts/celular.sh`, depois o atalho `pitoquinha` (faz git pull e liga; o pkill só casa com
   o caminho da Pitoquinha, nunca com o JARVIS).
-- `npm test` → **135 testes** (node:test). `npm run e2e` → **30 etapas** no Chromium com tela de celular e IA
+- `npm test` → **142 testes** (node:test; inclui `tests/student-sim.test.js`: ~230 frases de estudante — gíria, abreviação, fala transcrita — com o que a Pitoquinha deve entender). `npm run e2e` → **30 etapas** no Chromium com tela de celular e IA
   simulada (`tests/e2e/mock-ai.js`; `GROQ_BASE`/`GEMINI_BASE` apontam para ela). Capturas em `tests/e2e/screenshots/`.
 - Este ambiente de desenvolvimento não tem internet: Groq/Gemini só foram testados com simulação. O teste real é no celular.
 - Branch de trabalho: `claude/opa-i42idp`. Commits em português.
@@ -63,6 +63,14 @@ atualizado no fim de cada entrega ("Histórico recente" e "Pendências").
   questionário de estilo → chaves grátis (ou do JARVIS) → plano montado.
 
 ## Histórico recente (mais novo primeiro)
+- v1.3 ("treinar"): NÃO dá para treinar o Groq/Gemini; melhorado tudo em volta: `brain/router.js` (entende pedidos:
+  lembrete, flashcards, questões com nº/matéria/dificuldade, simulado, plano, progresso, melhor método, redação;
+  expande abreviações hj/vc/oq/q q/qst), vocabulário de matérias muito maior em `catalog.js` (pontua pelo tamanho do
+  termo; matéria dita pelo nome vence), `study/pedagogy.js` (protocolo de explicação, como o ENEM cobra cada matéria,
+  ajuste por nível, resposta curta quando veio do microfone), conferência das questões da IA por uma 2ª resolução sem
+  gabarito (`quiz.verifyQuestions`, pede questões extras para compensar; selo "✓ conferida"), banco próprio com 100
+  questões (`bank.js` + `bank2.js`), prova com a IA real `npm run avaliar` (roda no celular, gera relatorio-avaliacao.md).
+  Pitoquinha está no ar em https://pitoquinha.onrender.com (Render grátis, dados no repo privado pitoquinha-dados).
 - v1.2: simulado ENEM (`study/exam.js`: área 45/dia1/dia2/mini, lotes de 5, nota ESTIMADA com aviso da TRI),
   provas oficiais (`study/official.js`: folha de respostas + gabarito digitado/foto; não guarda gabaritos),
   metas e 18 medalhas (`study/goals.js`), relatório da semana (`study/weekly.js`, IA só escreve a partir dos
