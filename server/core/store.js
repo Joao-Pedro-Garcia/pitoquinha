@@ -5,13 +5,16 @@ import { DATA_DIR } from './paths.js';
 import { currentUserId } from './context.js';
 
 const cache = new Map();
+const listeners = new Set();
+/** Avisa quando algo foi gravado (usado pela cópia na nuvem). */
+export const onSave = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
 
 /**
  * Arquivos de CADA PESSOA (perfil, progresso, flashcards, conversas…): ficam em
  * data/users/<id>/. Os do aparelho (chaves da IA, contas) ficam em data/.
  * Sem pessoa logada (testes, versão antiga) usa data/ direto.
  */
-export const USER_FILES = new Set(['profile', 'learner', 'flashcards', 'questions', 'essays', 'plan', 'memory', 'chats', 'conversations', 'personality', 'settings']);
+export const USER_FILES = new Set(['profile', 'learner', 'flashcards', 'questions', 'essays', 'plan', 'memory', 'chats', 'conversations', 'personality', 'settings', 'goals', 'exams', 'weekly', 'official', 'notify', 'push']);
 export const userDir = (id) => path.join(DATA_DIR, 'users', id);
 
 export function filePath(name) {
@@ -42,6 +45,7 @@ export function save(name, value) {
   const tmp = `${p}.${process.pid}.tmp`;
   fs.writeFileSync(tmp, JSON.stringify(value, null, 2));
   fs.renameSync(tmp, p);
+  for (const fn of listeners) { try { fn(p); } catch { /* aviso não pode quebrar a gravação */ } }
   return value;
 }
 

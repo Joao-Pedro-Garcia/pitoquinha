@@ -38,6 +38,12 @@ Tudo **gratuito**: sem assinatura e sem cartão.
 | ✍️ **Redação** | Correção pelas **5 competências** (0–200 cada), por texto ou **foto da folha**, com checagem da proposta de intervenção e exemplo de reescrita. Sugere temas para treinar. |
 | 📈 **Progresso** | Domínio por área, matéria e assunto, sequência de dias 🔥, histórico de sessões e redações. |
 | ⏰ **Lembretes** | “Me lembra de revisar genética amanhã às 19h”. |
+| 📝 **Simulado ENEM** | Área completa (45), 1º dia, 2º dia ou mini (20), com tempo de prova, grade de questões, marcar para revisar e progresso salvo. Relatório por área, matéria e dificuldade, assuntos para estudar e nota **estimada** (não é a nota oficial: o ENEM usa TRI). |
+| 📄 **Provas oficiais** | Link para as provas e gabaritos no site do INEP + folha de respostas digital. O gabarito oficial é digitado ou fotografado e a correção sai por área. |
+| 🔔 **Avisos no celular** | Lembrete diário no horário escolhido (com o plano do dia e os flashcards) e aviso do relatório no domingo. Chegam com o app fechado (Web Push). |
+| 📊 **Relatório da semana** | O que melhorou, o que caiu, o que reforçar e o melhor método, comparando com a semana anterior. |
+| 🎯 **Metas e 🏅 conquistas** | Metas por semana/mês (questões, minutos, redações…), 18 medalhas e gráfico da evolução da redação. |
+| 👥 **Painel do administrador** | Resumo do progresso de quem permitir (nunca as conversas). |
 
 > As questões e temas criados pela IA são **inéditos para treino**, não são de provas oficiais.
 > A Pitoquinha **não inventa** notas de corte, datas ou pesos de edital: eles mudam todo ano,
@@ -71,6 +77,11 @@ sh ~/pitoquinha/scripts/online.sh
 Aparece um link `https://….trycloudflare.com`: mande para as pessoas. Ele funciona enquanto o seu
 celular estiver ligado com o Termux aberto, e muda cada vez que você liga.
 
+### Na internet, sem depender do celular (grátis)
+
+Passo a passo em [`docs/HOSPEDAGEM.md`](docs/HOSPEDAGEM.md): Render (roda o app) + um repositório
+privado no GitHub (guarda os dados de todo mundo, para nada se perder quando o servidor reinicia).
+
 ### Ligar a inteligência (grátis)
 
 Na primeira vez (só o administrador) a Pitoquinha pede:
@@ -85,6 +96,7 @@ JARVIS”**: ela copia as chaves (testando cada uma) e o JARVIS continua intacto
 
 - Node puro (ESM, sem build, sem dependências). `npm start` → http://localhost:3001
 - `npm test` → testes unitários (node:test).
+- `npm run nuvem:enviar` → manda os dados do celular para a cópia na nuvem (veja docs/HOSPEDAGEM.md).
 - `npm run e2e` → navegador real (Playwright, tela de celular) com **IA simulada** (`tests/e2e/mock-ai.js`).
 - Estrutura: `server/study/` (catálogo do ENEM, métodos, motor adaptativo, flashcards, questões,
   plano, redação, rotas), `server/brain/` (cérebro, personalidade, visão, Groq/Gemini/Ollama),

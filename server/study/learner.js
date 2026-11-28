@@ -84,6 +84,9 @@ export function recordAnswer(subject, topic, correct, { now = new Date(), save: 
   d.topics[k] = t;
   const day = d.days[today(now)] || { min: 0, q: 0, ok: 0 };
   day.q += 1; if (correct) day.ok += 1;
+  // por matéria (metas e relatório da semana): { biologia: [feitas, certas] }
+  day.s = day.s || {};
+  const ss = day.s[subject] || [0, 0]; ss[0] += 1; if (correct) ss[1] += 1; day.s[subject] = ss;
   d.days[today(now)] = day;
   if (doSave) commit(d);
   return { ...t, mastery: masteryOf(t) };
@@ -140,6 +143,7 @@ export function recordSession({ method, subject = null, topic = null, minutes = 
   if (d.sessions.length > 500) d.sessions.splice(0, d.sessions.length - 500);
   const day = d.days[today(now)] || { min: 0, q: 0, ok: 0 };
   day.min += min;
+  day.ss = (day.ss || 0) + 1; // sessões terminadas no dia
   d.days[today(now)] = day;
   commit(d);
   return { session, method: methodStats(d, method) };
@@ -175,6 +179,24 @@ export function contextForAI() {
     weak.length ? `Assuntos mais fracos: ${weak.join('; ')}.` : '',
   ].filter(Boolean).join(' ');
 }
+
+/** Conta uma revisão de flashcard no dia (metas e relatório). */
+export function recordReview({ now = new Date() } = {}) {
+  const d = db();
+  const day = d.days[today(now)] || { min: 0, q: 0, ok: 0 };
+  day.fc = (day.fc || 0) + 1;
+  d.days[today(now)] = day;
+  commit(d);
+}
+
+/** Dias (AAAA-MM-DD → contadores) entre duas datas locais, inclusive. */
+export function daysBetweenDates(from, to) {
+  const d = db();
+  return Object.entries(d.days).filter(([k]) => k >= from && k <= to).map(([date, x]) => ({ date, ...x }));
+}
+
+/** Tudo do aprendizado (para conquistas e relatório). */
+export const raw = () => db();
 
 /** Só para testes. */
 export function _reset() { commit(structuredClone(EMPTY)); }

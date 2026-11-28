@@ -297,3 +297,24 @@ details.help ol { padding-left: 20px; margin: 8px 0; }
   .sheet { border-radius: 24px; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* ---------- v1.2: conquistas, gráfico, simulado ---------- */
+.badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.badge-item { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px; padding: 10px 6px; border-radius: 14px; background: var(--surface-2); opacity: .5; filter: grayscale(1); }
+.badge-item.on { opacity: 1; filter: none; background: var(--primary-soft); }
+.badge-item span { font-size: 1.7rem; }
+.badge-item b { font-size: .78rem; line-height: 1.2; }
+.badge-item small { font-size: .68rem; color: var(--muted); }
+.chart { width: 100%; height: auto; display: block; }
+.ch-grid { stroke: var(--line); stroke-width: 1; }
+.ch-ax { font-size: 9px; fill: var(--muted); }
+.ch-line { fill: none; stroke: var(--primary); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.ch-dot { fill: var(--primary); stroke: var(--surface); stroke-width: 2; }
+.ch-pt:hover .ch-dot, .ch-pt:focus .ch-dot { r: 6; }
+.ch-lab { font-size: 10px; font-weight: 700; fill: var(--text); }
+.pill.bad.timer-pill, .pill.warn.timer-pill { font-size: .9rem; padding: 4px 10px; }
+.entry-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.switch-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; }
+.switch-row input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--primary); }
+
+.meter-row > span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }

@@ -2,6 +2,7 @@
 import { api } from '../core/api.js';
 import { esc, toast } from './dom.js';
 import { app, cat, loadCatalog, loadingHTML, openSheet, closeSheet } from './shared.js';
+import { goalsCard, badgesHTML, essayChartHTML, weeklyCard, celebrate } from './growth.js';
 
 // ---------------------------------------------------------------- MAIS
 export function renderMore(el) {
@@ -11,7 +12,9 @@ export function renderMore(el) {
       <button class="action" type="button" data-go="plan"><span class="ic">📅</span><b>Plano da semana</b><small>Montado para você</small></button>
       <button class="action" type="button" data-go="methods"><span class="ic">🔬</span><b>Métodos de estudo</b><small>Os 10 e o seu ideal</small></button>
       <button class="action" type="button" data-go="essay"><span class="ic">✍️</span><b>Redação</b><small>Correção pelas 5 competências</small></button>
-      <button class="action" type="button" data-go="progress"><span class="ic">📈</span><b>Progresso</b><small>Domínio, sequência e histórico</small></button>
+      <button class="action" type="button" data-go="progress"><span class="ic">📈</span><b>Progresso</b><small>Relatório da semana, metas e conquistas</small></button>
+      <button class="action" type="button" data-go="exam"><span class="ic">📝</span><b>Simulado ENEM</b><small>Com tempo de prova e relatório</small></button>
+      <button class="action" type="button" data-go="official"><span class="ic">📄</span><b>Provas oficiais</b><small>INEP + gabarito</small></button>
       <button class="action" type="button" id="m-errors"><span class="ic">📕</span><b>Caderno de erros</b><small>Refazer o que errou</small></button>
       <button class="action" type="button" id="m-new-chat"><span class="ic">🗨️</span><b>Nova conversa</b><small>Começar do zero</small></button>
       <button class="action" type="button" data-go="settings"><span class="ic">⚙️</span><b>Configurações</b><small>Perfil, IA grátis, voz, tema</small></button>
@@ -113,6 +116,9 @@ export async function renderProgress(el) {
   const wd = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
   el.innerHTML = `
     <div class="view-title"><h2>📈 Progresso</h2></div>
+    <div class="card" id="pg-week"></div>
+    <div class="card" id="pg-goals"></div>
+    <div class="card" id="pg-badges"></div>
     <div class="grid3">
       <div class="card" style="text-align:center"><div class="score-big" style="font-size:1.8rem">🔥${p.streak.streak}</div><small class="muted">dias seguidos</small></div>
       <div class="card" style="text-align:center"><div class="score-big" style="font-size:1.8rem">${p.streak.totalQuestions}</div><small class="muted">questões</small></div>
@@ -122,7 +128,11 @@ export async function renderProgress(el) {
     <div class="card"><h3>Domínio por área</h3>${p.mastery.areas.map((a) => `<div class="meter-row"><span>${esc(c.areas[a.area].emoji)} ${esc(c.areas[a.area].short)}</span><div class="bar"><i style="width:${a.mastery ?? 0}%"></i></div><b>${a.mastery == null ? '—' : `${a.mastery}%`}</b></div>`).join('')}</div>
     <div class="card"><h3>Por matéria</h3>${p.mastery.subjects.length ? p.mastery.subjects.sort((a, b) => a.mastery - b.mastery).map((s) => `<div class="meter-row"><span>${esc(c.subjects[s.subject]?.emoji || '')} ${esc(s.name)}</span><div class="bar"><i style="width:${s.mastery}%"></i></div><b>${s.mastery}%</b></div>`).join('') : '<p class="muted">Faça questões para ver seu domínio por matéria.</p>'}</div>
     <div class="card"><h3>🎯 Assuntos para reforçar</h3>${p.mastery.weak.length ? `<div class="list">${p.mastery.weak.map((t) => `<div class="list-item"><div><b>${esc(t.topic)}</b><small>${esc(c.subjects[t.subject]?.name || '')} · ${t.correct}/${t.seen} certas · domínio ${t.mastery}%</small></div><button class="btn small" type="button" data-train="${esc(t.subject)}|${esc(t.topic)}">Treinar</button></div>`).join('')}</div>` : '<p class="muted">Ainda não há dados suficientes (2 questões por assunto).</p>'}</div>
+    <div class="card"><h3>✍️ Evolução da redação</h3>${essayChartHTML(p.essays)}</div>
     <div class="card"><h3>✍️ Redações</h3>${p.essays.length ? `<div class="list">${p.essays.slice(0, 8).map((e) => `<div class="list-item"><div><b>${e.total}/1000</b><small>${esc(e.theme || 'Tema livre')} · ${new Date(e.at).toLocaleDateString('pt-BR')}</small></div></div>`).join('')}</div>` : '<p class="muted">Nenhuma redação corrigida ainda.</p>'}</div>
     <div class="card"><h3>Sessões recentes</h3>${p.sessions.length ? `<div class="list">${p.sessions.map((s) => `<div class="list-item"><div><b>${esc(c.methods.find((m) => m.id === s.method)?.emoji || '')} ${esc(c.methods.find((m) => m.id === s.method)?.name || s.method)}</b><small>${esc(c.subjects[s.subject]?.name || 'Livre')}${s.topic ? ` · ${esc(s.topic)}` : ''} · ${s.minutes} min${s.rating ? ` · nota ${s.rating}/5` : ''}${s.quiz ? ` · teste ${s.quiz.correct}/${s.quiz.total}` : ''}</small></div><small class="muted">${new Date(s.at).toLocaleDateString('pt-BR')}</small></div>`).join('')}</div>` : '<p class="muted">Comece um bloco da Missão de hoje.</p>'}</div>`;
   el.querySelectorAll('[data-train]').forEach((b) => b.addEventListener('click', () => { const [subject, topic] = b.dataset.train.split('|'); app.go('quiz', { subject, topic, autoStart: true, n: 5 }); }));
+  const badges = el.querySelector('#pg-badges');
+  goalsCard(el.querySelector('#pg-goals'), () => app.refreshBadges()).then((r) => { badges.innerHTML = badgesHTML(r.badges); celebrate(r.fresh); }).catch((err) => { badges.innerHTML = `<p class="muted">${esc(err.message)}</p>`; });
+  weeklyCard(el.querySelector('#pg-week')).catch((err) => { el.querySelector('#pg-week').innerHTML = `<p class="muted">Relatório indisponível: ${esc(err.message)}</p>`; });
 }

@@ -1,0 +1,21 @@
+# Modelo para o Render (render.com) — confira na tela do Render, as opções podem mudar.
+# As variáveis com "sync: false" são preenchidas por você no painel (nunca escreva chaves aqui).
+services:
+  - type: web
+    name: pitoquinha
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: PITOQUINHA_SECRET_KEY
+        sync: false
+      - key: PITOQUINHA_SYNC_REPO
+        sync: false
+      - key: PITOQUINHA_SYNC_TOKEN
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: PITOQUINHA_TIMEZONE
+        value: America/Araguaina

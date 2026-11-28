@@ -24,6 +24,9 @@ const vision = await import('./brain/vision.js');
 const study = await import('./study/routes.js');
 const jarvisKeys = await import('./core/jarvis-keys.js');
 const users = await import('./core/users.js');
+const notifier = await import('./study/notifier.js');
+const cloud = await import('./core/cloud-sync.js');
+const studyRoutes = await import('./study/routes.js');
 const { runAs, currentUserId } = await import('./core/context.js');
 
 const VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
@@ -174,6 +177,19 @@ async function authRoutes(req, res, url, route, ip) {
 /** Administrador: ver contas, nova senha, apagar, abrir/fechar cadastros. */
 async function adminRoutes(req, res, url, route, me) {
   if (route === 'GET /api/admin/users') return send(res, 200, { users: users.listUsers(), signupAllowed: users.signupAllowed() }), true;
+  if (route === 'GET /api/admin/overview') {
+    // Só o resumo de quem permitiu (Configurações → "Compartilhar meu progresso"); conversas nunca.
+    const out = [];
+    for (const u of users.listUsers()) {
+      const row = await runAs(u.id, async () => {
+        const { getProfile } = await import('./study/profile.js');
+        const p = getProfile();
+        return u.id === me.id || p.shareProgress ? { ...u, shared: true, course: p.track, mainTarget: p.mainTarget, ...studyRoutes.progressSummary() } : { ...u, shared: false };
+      });
+      out.push(row);
+    }
+    return send(res, 200, { users: out, signupAllowed: users.signupAllowed(), cloud: cloud.syncStatus() }), true;
+  }
   if (route === 'PUT /api/admin/signup') return send(res, 200, { signupAllowed: users.setSignup((await readBody(req)).allow) }), true;
   let m;
   if ((m = url.pathname.match(/^\/api\/admin\/users\/([0-9a-f-]{36})\/pin$/)) && req.method === 'POST') {
@@ -439,13 +455,19 @@ export function createServer() {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(ROOT, 'server', 'index.js')) {
   const { server, protocol } = createServer();
-  // Lembretes: confere os de cada pessoa (cada uma com os seus).
+  // Cópia na nuvem (GitHub): restaura antes de começar, se o servidor acordou sem dados.
+  if (cloud.enabled()) { await cloud.restoreOnBoot(); cloud.start(); }
+  // Lembretes da agenda + lembrete diário + aviso do relatório: para cada pessoa, com as coisas dela.
+  const everyone = async (fn) => {
+    if (!users.hasUsers()) return fn();
+    for (const u of users.listUsers()) await runAs(u.id, fn);
+  };
   setInterval(() => {
-    try {
-      if (!users.hasUsers()) tasks.checkDue();
-      else for (const u of users.listUsers()) runAs(u.id, () => tasks.checkDue());
-    } catch (err) { log.error('tarefas', err.message); }
+    everyone(async () => {
+      for (const t of tasks.checkDue()) await notifier.reminderPush(t);
+    }).catch((err) => log.error('tarefas', err.message));
   }, Number(process.env.PITOQUINHA_REMINDER_INTERVAL_MS) || 20000).unref();
+  setInterval(() => { everyone(() => notifier.tick()).catch((err) => log.error('notificacoes', err.message)); }, 60000).unref();
   backups.startDailyBackup();
   server.on('error', (err) => {
     if (err.code === 'EADDRINUSE') {
@@ -461,6 +483,10 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(ROOT, 'ser
     log.info('sistema', `Pitoquinha online (v${VERSION}) em ${protocol}://${HOST}:${PORT} · ${aiText}`);
     console.log(`\n  Pitoquinha online (v${VERSION}) → ${protocol}://${HOST === '0.0.0.0' ? 'localhost' : HOST}:${PORT}\n  ${aiText}\n`);
   });
-  const stop = () => { bus.emitEvent(EVENTS.ASSISTANT_STOPPED, {}); log.info('sistema', 'Encerrando a Pitoquinha'); server.close(() => process.exit(0)); setTimeout(() => process.exit(0), 1500).unref(); };
+  const stop = async () => {
+    bus.emitEvent(EVENTS.ASSISTANT_STOPPED, {}); log.info('sistema', 'Encerrando a Pitoquinha');
+    await cloud.flushNow().catch(() => {}); // servidor grátis "dormindo": não perde a última mudança
+    server.close(() => process.exit(0)); setTimeout(() => process.exit(0), 1500).unref();
+  };
   process.on('SIGINT', stop); process.on('SIGTERM', stop);
 }

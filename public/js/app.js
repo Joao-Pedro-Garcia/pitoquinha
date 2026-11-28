@@ -20,6 +20,8 @@ import { renderQuiz } from './ui/quiz.js';
 import { renderCards } from './ui/cards.js';
 import { renderMore, renderPlan, renderMethods, renderProgress } from './ui/study-views.js';
 import { renderEssay } from './ui/essay.js';
+import { renderExam } from './ui/exam.js';
+import { renderOfficial } from './ui/official.js';
 import { renderSettings, applyLook } from './ui/settings.js';
 import { showOnboarding } from './ui/onboarding.js';
 import { showAuth } from './ui/auth.js';
@@ -32,9 +34,9 @@ let serverReachable = true;
 // ============================================================ navegação
 const RENDER = {
   home: renderHome, quiz: renderQuiz, cards: renderCards, more: renderMore, plan: renderPlan,
-  methods: renderMethods, essay: renderEssay, progress: renderProgress, settings: renderSettings,
+  methods: renderMethods, essay: renderEssay, progress: renderProgress, settings: renderSettings, exam: renderExam, official: renderOfficial,
 };
-const NAV_OF = { home: 'home', chat: 'chat', quiz: 'quiz', cards: 'cards', more: 'more', plan: 'more', methods: 'more', essay: 'more', progress: 'more', settings: 'more' };
+const NAV_OF = { home: 'home', chat: 'chat', quiz: 'quiz', cards: 'cards', more: 'more', plan: 'more', methods: 'more', essay: 'more', progress: 'more', settings: 'more', exam: 'quiz', official: 'quiz' };
 let view = 'home';
 function go(next, opts = {}) {
   if (!document.getElementById(`view-${next}`)) next = 'home';

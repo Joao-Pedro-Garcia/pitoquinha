@@ -7,10 +7,31 @@ import * as planner from './planner.js';
 import * as quiz from './quiz.js';
 import * as cards from './flashcards.js';
 import * as essay from './essay.js';
+import * as goals from './goals.js';
+import * as exam from './exam.js';
+import * as weekly from './weekly.js';
+import * as official from './official.js';
+import * as push from '../core/webpush.js';
 import { cleanMedia } from '../brain/vision.js';
 import { log } from '../core/logger.js';
 
 const UUID = '([0-9a-f-]{36})';
+
+/** Dados que metas, medalhas e relatório usam (redações, simulados, metas). */
+export function extraData() {
+  const essays = essay.history().map((e) => ({ at: e.at, total: e.total }));
+  const exams = exam.all().map((e) => ({ finishedAt: e.finishedAt, n: e.n }));
+  const list = goals.listGoals({ extra: { essays, exams } });
+  return { essays, exams, goals: list };
+}
+
+/** Resumo do progresso (para o painel do administrador, só com permissão). */
+export function progressSummary() {
+  const st = learner.streakInfo();
+  const week = st.week.reduce((a, d) => ({ min: a.min + d.min, q: a.q + d.q }), { min: 0, q: 0 });
+  const last = st.week.filter((d) => d.min || d.q).pop()?.date || null;
+  return { streak: st.streak, weekMinutes: week.min, weekQuestions: week.q, accuracy: st.accuracy, totalQuestions: st.totalQuestions, essays: essay.history().length, lastActive: last };
+}
 
 export async function handle({ req, res, url, route, ip, send, readBody, rateLimited }) {
   const ok = (body, status = 200) => { send(res, status, body); return true; };
@@ -49,6 +70,8 @@ export async function handle({ req, res, url, route, ip, send, readBody, rateLim
         errors: quiz.errorNotebook().length,
         methods: { discovery: ranking.discovery, untested: ranking.untested, quizDone: ranking.quizDone, top: ranking.methods.slice(0, 3) },
         areas: learner.masterySummary().areas,
+        goals: (() => { const x = extraData(); const b = goals.checkBadges({ extra: x }); return { list: x.goals.slice(0, 3), fresh: b.fresh, earned: b.badges.filter((y) => y.earnedAt).length, total: b.badges.length }; })(),
+        exam: (() => { const c = exam.current(); return c ? { id: c.id, title: c.title, answered: Object.keys(c.answers).length, n: c.n } : null; })(),
       });
     }
 
@@ -72,6 +95,36 @@ export async function handle({ req, res, url, route, ip, send, readBody, rateLim
         log.info('estudo', `Sessão registrada: ${body.method} · ${Math.round(Number(body.minutes) || 0)} min`);
         return ok({ ...r, ranking: learner.methodRanking() }, 201);
       } catch (err) { return fail(err); }
+    }
+
+    // ---- Metas e conquistas ----
+    case 'GET /api/goals': { const x = extraData(); const b = goals.checkBadges({ extra: x }); return ok({ goals: x.goals, types: goals.GOAL_TYPES, periods: goals.PERIODS, badges: b.badges, fresh: b.fresh, stats: b.stats }); }
+    case 'POST /api/goals': { try { return ok(goals.addGoal(await readBody(req)), 201); } catch (err) { return fail(err); } }
+
+    // ---- Relatório da semana ----
+    case 'GET /api/weekly': {
+      const start = /^\d{4}-\d{2}-\d{2}$/.test(url.searchParams.get('start') || '') ? url.searchParams.get('start') : null;
+      return ok(await weekly.report({ start, extra: extraData() }));
+    }
+
+    // ---- Simulado ENEM ----
+    case 'GET /api/exams': return ok({ history: exam.history(), current: exam.current(), types: Object.fromEntries(Object.entries(exam.EXAM_TYPES).map(([k, v]) => [k, { title: v.title, note: v.note || null, n: v.areas.reduce((s2, [, n]) => s2 + n, 0) }])), minPerQuestion: exam.MIN_PER_QUESTION });
+    case 'POST /api/exams': {
+      if (rateLimited(ip, 'exam', 10)) return ok({ error: 'Aguarde um instante.' }, 429);
+      try { const e = exam.create((await readBody(req)).type); return ok(await exam.generateMore(e.id), 201); } catch (err) { return ok({ error: err.message, examId: err.examId }, err.status || 500); }
+    }
+
+    // ---- Provas oficiais do ENEM (folha de respostas + gabarito oficial) ----
+    case 'GET /api/official': return ok({ sheets: official.list(), inep: official.INEP_URL, days: official.DAYS });
+    case 'POST /api/official': { try { return ok(official.create(await readBody(req)), 201); } catch (err) { return fail(err); } }
+
+    // ---- Notificações no celular (push) ----
+    case 'GET /api/push': return ok({ publicKey: push.vapid().publicKey, devices: push.subscriptions().length });
+    case 'POST /api/push/subscribe': { try { return ok({ devices: push.subscribe((await readBody(req)).subscription) }, 201); } catch (err) { return fail(err); } }
+    case 'POST /api/push/unsubscribe': return ok({ ok: push.unsubscribe(String((await readBody(req)).endpoint || '')) });
+    case 'POST /api/push/test': {
+      if (rateLimited(ip, 'push-test', 5)) return ok({ error: 'Aguarde um instante.' }, 429);
+      return ok(await push.notifyCurrent({ title: 'Pitoquinha 💚', body: 'As notificações estão funcionando!', tag: 'teste' }));
     }
 
     case 'GET /api/progress': return ok({ mastery: learner.masterySummary(), streak: learner.streakInfo(), methods: learner.methodRanking(), essays: essay.history().slice(0, 20), sessions: learner.recentSessions(15), cards: cards.stats(), errors: quiz.errorNotebook().length });
@@ -135,6 +188,35 @@ export async function handle({ req, res, url, route, ip, send, readBody, rateLim
     const e = essay.get(m[1]);
     return e ? ok(e) : ok({ error: 'Redação não encontrada' }, 404);
   }
+  if ((m = url.pathname.match(new RegExp(`^/api/goals/${UUID}$`))) && req.method === 'DELETE') return goals.removeGoal(m[1]) ? ok({ ok: true }) : ok({ error: 'Meta não encontrada' }, 404);
+  if ((m = url.pathname.match(new RegExp(`^/api/exams/${UUID}$`))) && req.method === 'GET') { const e = exam.get(m[1]); return e ? ok(e) : ok({ error: 'Simulado não encontrado' }, 404); }
+  if ((m = url.pathname.match(new RegExp(`^/api/exams/${UUID}/more$`))) && req.method === 'POST') {
+    try { const e = await exam.generateMore(m[1]); return e ? ok(e) : ok({ error: 'Simulado não encontrado' }, 404); } catch (err) { return fail(err); }
+  }
+  if ((m = url.pathname.match(new RegExp(`^/api/exams/${UUID}/answer$`))) && req.method === 'POST') {
+    const b = await readBody(req);
+    try { const r = exam.saveAnswer(m[1], String(b.qid || ''), b.choice ?? null, { flag: b.flag }); return r ? ok(r) : ok({ error: 'Simulado não encontrado ou já entregue' }, 404); } catch (err) { return fail(err); }
+  }
+  if ((m = url.pathname.match(new RegExp(`^/api/exams/${UUID}/finish$`))) && req.method === 'POST') { const e = exam.finish(m[1]); return e ? ok(e) : ok({ error: 'Simulado não encontrado' }, 404); }
+  if ((m = url.pathname.match(new RegExp(`^/api/exams/${UUID}/abandon$`))) && req.method === 'POST') return exam.abandon(m[1]) ? ok({ ok: true }) : ok({ error: 'Simulado não encontrado' }, 404);
+  if ((m = url.pathname.match(new RegExp(`^/api/official/${UUID}$`)))) {
+    if (req.method === 'GET') { const sh = official.get(m[1]); return sh ? ok(sh) : ok({ error: 'Folha não encontrada' }, 404); }
+    if (req.method === 'PATCH') { try { const sh = official.update(m[1], await readBody(req)); return sh ? ok(sh) : ok({ error: 'Folha não encontrada' }, 404); } catch (err) { return fail(err); } }
+    if (req.method === 'DELETE') return official.remove(m[1]) ? ok({ ok: true }) : ok({ error: 'Folha não encontrada' }, 404);
+  }
+  if ((m = url.pathname.match(new RegExp(`^/api/official/${UUID}/photo$`))) && req.method === 'POST') {
+    if (rateLimited(ip, 'official-photo', 10)) return ok({ error: 'Aguarde um instante.' }, 429);
+    const b = await readBody(req, 22 * 1024 * 1024);
+    const sh = official.get(m[1]);
+    if (!sh) return ok({ error: 'Folha não encontrada' }, 404);
+    try {
+      const images = cleanMedia(b.media).images;
+      const r = await official.readPhoto(images, sh.day);
+      const upd = official.update(m[1], b.which === 'mine' ? { mine: r.answers } : { official: r.answers });
+      return ok({ sheet: upd, read: r.read, unreadable: r.unreadable });
+    } catch (err) { return fail(err); }
+  }
+  if ((m = url.pathname.match(new RegExp(`^/api/official/${UUID}/answer/(\\d{1,3})$`))) && req.method === 'DELETE') { const sh = official.clearAnswer(m[1], m[2]); return sh ? ok(sh) : ok({ error: 'Folha não encontrada' }, 404); }
   void validMethod;
   return false;
 }

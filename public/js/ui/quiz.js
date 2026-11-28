@@ -25,7 +25,11 @@ function renderSetup(el) {
   const c = cat();
   el.innerHTML = `
     <div class="view-title"><h2>✅ Questões</h2><button class="btn small ghost" type="button" id="q-errors">📕 Caderno de erros</button></div>
-    <div class="card">
+    <div class="entry-grid">
+      <button class="action primary" type="button" data-go="exam"><span class="ic">📝</span><b>Simulado ENEM</b><small>Área completa, dia de prova ou mini</small></button>
+      <button class="action" type="button" data-go="official"><span class="ic">📄</span><b>Provas oficiais</b><small>INEP + correção pelo gabarito</small></button>
+    </div>
+    <div class="card"><h3>Treino rápido</h3>
       <div class="seg" role="tablist"><button type="button" class="${last.simulado ? '' : 'on'}" data-mode="treino">Treino</button><button type="button" class="${last.simulado ? 'on' : ''}" data-mode="simulado">Simulado ⏱️</button></div>
       <p class="small muted" id="q-mode-help">${last.simulado ? 'Sem ajuda e com tempo de prova (3 min por questão). Correção no final.' : 'Corrijo na hora e explico cada questão.'}</p>
       <label class="field">Área<select class="input" id="q-area"><option value="">Escolher a matéria ↓</option>${Object.entries(c.areas).filter(([a]) => a !== 'redacao').map(([a, x]) => `<option value="${a}" ${last.area === a ? 'selected' : ''}>${x.emoji} ${esc(x.name)} (misturado)</option>`).join('')}</select></label>

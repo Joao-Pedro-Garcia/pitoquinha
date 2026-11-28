@@ -95,6 +95,20 @@ test('estudante NÃO vê nem muda chaves da IA, contas ou backups', async () => 
   assert.equal((await admin.get('/api/admin/users')).data.users.length, 2);
 });
 
+test('painel do administrador: só vê o resumo de quem PERMITIU (e nunca as conversas)', async () => {
+  let r = await admin.get('/api/admin/overview');
+  let h = r.data.users.find((u) => u.id === helenaId);
+  assert.equal(h.shared, false);
+  assert.equal(h.weekMinutes, undefined);
+  await helena.put('/api/profile', { shareProgress: true });
+  r = await admin.get('/api/admin/overview');
+  h = r.data.users.find((u) => u.id === helenaId);
+  assert.equal(h.shared, true);
+  assert.equal(h.weekMinutes, 30);
+  assert.ok(!JSON.stringify(r.data).includes('Pergunta da Helena'), 'conteúdo dela não aparece');
+  assert.equal((await helena.get('/api/admin/overview')).status, 403);
+});
+
 test('senha errada: recusa sem dizer se o nome existe; 5 erros → espera', async () => {
   const x = browser();
   const r1 = await x.post('/api/auth/login', { name: 'Ninguém', pin: '0000' });

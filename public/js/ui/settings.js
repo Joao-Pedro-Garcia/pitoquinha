@@ -3,7 +3,8 @@
 import { api } from '../core/api.js';
 import { getSettings, saveSettings } from '../core/settings.js';
 import { listVoices, speak, waitVoices } from '../modules/voice.js';
-import { requestNotifications, notificationState, NOTIFICATION_HELP } from '../modules/device.js';
+import { notificationState, NOTIFICATION_HELP } from '../modules/device.js';
+import { enablePush, pushState } from '../modules/push.js';
 import { $, esc, toast, confirmButton } from './dom.js';
 import { app, cat, loadCatalog, loadingHTML } from './shared.js';
 
@@ -117,7 +118,7 @@ export async function renderSettings(el) {
     <div class="card"><h3>👩‍🎓 Perfil</h3>${profileForm(p, c)}<button class="btn block" type="button" id="pf-save" style="margin-top:12px">Salvar perfil</button><button class="btn ghost block" type="button" id="pf-redo" style="margin-top:8px">↺ Refazer as perguntas do começo</button></div>
     ${app.me ? `<div class="card"><h3>🔐 Minha conta</h3><p style="margin-top:0">Você entrou como <b>${esc(app.me.name)}</b>${admin ? ' (administrador)' : ''}. Tudo seu fica salvo nesta conta.</p><button class="btn small ghost" type="button" id="acc-out">Sair da conta</button></div>` : ''}
     ${admin ? `<div class="card"><h3>🧠 Inteligência (grátis) <span class="pill warn">só administrador</span></h3>${aiHTML}</div>` : ''}
-    ${admin && app.me ? '<div class="card"><h3>👥 Pessoas <span class="pill warn">só administrador</span></h3><div class="list" id="ppl-list"></div><label class="row" style="margin-top:10px"><input type="checkbox" id="ppl-signup"> Deixar pessoas novas criarem conta</label></div>' : ''}
+    ${admin && app.me ? '<div class="card"><h3>👥 Pessoas <span class="pill warn">só administrador</span></h3><div class="list" id="ppl-list"></div><label class="row" style="margin-top:10px"><input type="checkbox" id="ppl-signup"> Deixar pessoas novas criarem conta</label><p class="small muted" id="ppl-cloud"></p><p class="small muted">Você só vê o resumo de quem permitir em Configurações. As conversas de ninguém aparecem aqui.</p></div>' : ''}
     <div class="card"><h3>🎙️ Voz e microfone</h3>
       <label class="field">Falar as respostas<select class="input" data-k="voice.autoSpeak">${[['voz', 'Só quando eu falar pelo microfone'], ['sempre', 'Sempre'], ['nunca', 'Nunca (só na tela)']].map(([v, l]) => `<option value="${v}" ${s.voice.autoSpeak === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <label class="field" style="margin-top:10px">Voz<select class="input" data-k="voice.voiceName"><option value="">Automática</option>${voices.map((v) => `<option ${s.voice.voiceName === v.name ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select></label>
@@ -139,8 +140,16 @@ export async function renderSettings(el) {
       <label class="field">Letra<select class="input" data-k="ui.fontSize"><option value="normal">Normal</option><option value="grande" ${s.ui.fontSize === 'grande' ? 'selected' : ''}>Grande</option></select></label></div>
       <label class="field" style="margin-top:10px">Cores<select class="input" data-k="ui.accent">${[['trilha', 'Do meu curso'], ['medicina', 'Verde-água (Medicina)'], ['direito', 'Azul e dourado'], ['engenharia', 'Laranja'], ['humanas', 'Roxo'], ['neutro', 'Índigo']].map(([v, l]) => `<option value="${v}" ${(s.ui.accent || 'trilha') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
     </div>
-    <div class="card"><h3>⏰ Lembretes</h3><p class="small muted" style="margin-top:0">Diga na conversa: “me lembra de revisar genética amanhã às 19h”.</p><div class="list" id="t-list"></div>
-      <p class="small" id="n-state"></p><button class="btn small ghost" type="button" id="n-ask">Permitir notificações</button></div>
+    <div class="card"><h3>🔔 Avisos no celular</h3>
+      <div class="switch-row"><span>Lembrete diário para estudar</span><input type="checkbox" id="nt-daily" ${s.notifications?.daily ? 'checked' : ''}></div>
+      <label class="field">Horário<input class="input" type="time" id="nt-time" value="${esc(s.notifications?.dailyTime || '19:00')}"></label>
+      <div class="switch-row"><span>Aviso do relatório da semana (domingo, 18h)</span><input type="checkbox" id="nt-weekly" ${s.notifications?.weekly !== false ? 'checked' : ''}></div>
+      <p class="small" id="n-state"></p>
+      <div class="row"><button class="btn small" type="button" id="n-ask">Ativar notificações neste celular</button><button class="btn small ghost" type="button" id="n-test">Testar</button></div>
+      <p class="small muted">As notificações chegam mesmo com a Pitoquinha fechada, desde que o servidor esteja ligado (no Termux ou na internet).</p>
+    </div>
+    <div class="card"><h3>⏰ Lembretes</h3><p class="small muted" style="margin-top:0">Diga na conversa: “me lembra de revisar genética amanhã às 19h”.</p><div class="list" id="t-list"></div></div>
+    ${app.me && !admin ? `<div class="card"><h3>🤝 Administrador</h3><div class="switch-row"><span>Deixar o administrador ver o resumo do meu progresso (dias seguidos, tempo, questões). Nunca as conversas.</span><input type="checkbox" id="pf-share" ${p.shareProgress ? 'checked' : ''}></div></div>` : ''}
     <div class="card"><h3>🧠 O que eu sei sobre você</h3><div class="list" id="mem-list"></div><label class="row" style="margin-top:10px"><input type="checkbox" data-k="privacy.autoMemory" ${s.privacy.autoMemory ? 'checked' : ''}> Aprender sozinha com as conversas</label></div>
     ${admin ? `<div class="card"><h3>💾 Backup</h3><p class="small muted" style="margin-top:0">Todo dia eu guardo uma cópia do seu progresso (sem as chaves). Com <code>termux-setup-storage</code>, a cópia vai também para Documentos/PITOQUINHA-backups.</p><div class="list" id="b-list"></div><button class="btn small ghost" type="button" id="b-now" style="margin-top:8px">Fazer backup agora</button></div>` : ''}
     <p class="small muted" style="text-align:center">Pitoquinha v${esc(app.status?.version || '')} · feita com a mesma tecnologia do JARVIS 💚</p>`;
@@ -153,9 +162,11 @@ export async function renderSettings(el) {
   el.querySelector('#acc-out')?.addEventListener('click', async () => { await api.post('/api/auth/logout').catch(() => {}); location.reload(); });
   const drawPeople = async () => {
     const box = el.querySelector('#ppl-list'); if (!box) return;
-    const r = await api.get('/api/admin/users');
+    const r = await api.get('/api/admin/overview');
     el.querySelector('#ppl-signup').checked = r.signupAllowed;
-    box.innerHTML = r.users.map((u) => `<div class="list-item"><div><b>${esc(u.name)}${u.role === 'admin' ? ' ⭐' : ''}</b><small>${u.lastLoginAt ? `entrou ${new Date(u.lastLoginAt).toLocaleDateString('pt-BR')}` : `criada ${new Date(u.createdAt).toLocaleDateString('pt-BR')}`}</small></div>${u.role === 'admin' ? '' : `<span class="row"><button class="btn small ghost" type="button" data-pin="${esc(u.id)}">Nova senha</button><button class="icon-btn" type="button" data-rm="${esc(u.id)}" aria-label="Apagar conta de ${esc(u.name)}">🗑️</button></span>`}</div>`).join('');
+    const cl = el.querySelector('#ppl-cloud');
+    if (cl) cl.textContent = r.cloud.enabled ? `☁️ Cópia na nuvem: ${r.cloud.repo}${r.cloud.lastPushAt ? ` · última ${new Date(r.cloud.lastPushAt).toLocaleString('pt-BR')}` : ''}${r.cloud.lastError ? ` · ⚠️ ${r.cloud.lastError}` : ''}` : '☁️ Cópia na nuvem desligada (veja docs/HOSPEDAGEM.md para ligar).';
+    box.innerHTML = r.users.map((u) => `<div class="list-item"><div><b>${esc(u.name)}${u.role === 'admin' ? ' ⭐' : ''}</b><small>${u.lastLoginAt ? `entrou ${new Date(u.lastLoginAt).toLocaleDateString('pt-BR')}` : `criada ${new Date(u.createdAt).toLocaleDateString('pt-BR')}`}</small><small>${u.shared ? `🔥 ${u.streak} dia(s) · ${Math.round(u.weekMinutes / 6) / 10}h e ${u.weekQuestions} questões nesta semana${u.accuracy != null ? ` · ${u.accuracy}% de acertos` : ''}${u.lastActive ? ` · ativa em ${u.lastActive.split('-').reverse().join('/')}` : ''}` : '🔒 progresso não compartilhado'}</small></div>${u.role === 'admin' ? '' : `<span class="row"><button class="btn small ghost" type="button" data-pin="${esc(u.id)}">Nova senha</button><button class="icon-btn" type="button" data-rm="${esc(u.id)}" aria-label="Apagar conta de ${esc(u.name)}">🗑️</button></span>`}</div>`).join('');
     box.querySelectorAll('[data-pin]').forEach((b) => b.addEventListener('click', async () => {
       const pin = window.prompt('Nova senha (4 a 8 números) para esta pessoa:');
       if (!pin) return;
@@ -179,9 +190,18 @@ export async function renderSettings(el) {
     el.querySelectorAll('[data-done]').forEach((b) => b.addEventListener('click', async () => { await api.patch(`/api/tasks/${b.dataset.done}`, { action: 'done' }); drawTasks(); }));
   };
   drawTasks().catch(() => {});
-  const ns = () => { el.querySelector('#n-state').textContent = NOTIFICATION_HELP[notificationState()] || ''; el.querySelector('#n-ask').hidden = notificationState() !== 'default'; };
+  const ns = async () => {
+    const st = await pushState();
+    el.querySelector('#n-state').textContent = st.subscribed ? '✅ Notificações ativas neste celular.' : st.supported ? (NOTIFICATION_HELP[notificationState()] || '') : 'Este navegador não recebe notificações com o app fechado; os avisos aparecem quando a Pitoquinha estiver aberta.';
+    el.querySelector('#n-ask').hidden = st.subscribed || !st.supported || notificationState() === 'denied';
+  };
   ns();
-  el.querySelector('#n-ask').onclick = async () => { await requestNotifications(); ns(); };
+  el.querySelector('#n-ask').onclick = async (e) => { e.currentTarget.disabled = true; try { await enablePush(); toast('Notificações ativadas! 🔔'); } catch (err) { toast(err.message, 6000); } e.currentTarget.disabled = false; ns(); };
+  el.querySelector('#n-test').onclick = async () => { try { const r = await api.post('/api/push/test'); toast(r.sent ? 'Enviei uma notificação de teste. 🔔' : 'Nenhum aparelho com notificação ativa. Toque em "Ativar" primeiro.'); } catch (err) { toast(err.message); } };
+  const saveN = () => saveSettings({ notifications: { daily: el.querySelector('#nt-daily').checked, dailyTime: el.querySelector('#nt-time').value || '19:00', weekly: el.querySelector('#nt-weekly').checked } });
+  el.querySelector('#nt-daily').onchange = async (e) => { await saveN(); if (e.target.checked) { const st = await pushState(); if (!st.subscribed && st.supported) { try { await enablePush(); toast('Lembrete diário ligado! 🔔'); } catch (err) { toast(err.message, 6000); } ns(); } else toast('Lembrete diário ligado! 🔔'); } };
+  el.querySelector('#nt-time').onchange = saveN; el.querySelector('#nt-weekly').onchange = saveN;
+  el.querySelector('#pf-share')?.addEventListener('change', async (e) => { await api.put('/api/profile', { shareProgress: e.target.checked }); toast(e.target.checked ? 'O administrador poderá ver o resumo do seu progresso.' : 'Resumo do progresso agora é só seu.'); });
   // memória
   const drawMem = async () => {
     const m = await api.get('/api/memory');

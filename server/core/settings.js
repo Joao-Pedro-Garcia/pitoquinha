@@ -7,7 +7,7 @@ export const DEFAULT_SETTINGS = {
   hearing: { lang: 'pt-BR', silenceMs: 1800, continuousConversation: false, engine: 'auto', endMode: 'tap' },
   ui: { theme: 'auto', accent: 'trilha', fontSize: 'normal', keepAwake: false },
   study: { focusMin: 25, breakMin: 5, quizCount: 5, showTimer: true },
-  notifications: { enabled: false },
+  notifications: { enabled: false, daily: false, dailyTime: '19:00', weekly: true },
   privacy: { saveConversationLogs: false, allowWebSearch: true, autoMemory: true },
   ai: { threads: 0, tunedFor: '' }, // núcleos para a IA local (0 = automático) e o modelo para o qual foi medido
 };

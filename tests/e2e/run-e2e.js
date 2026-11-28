@@ -140,6 +140,43 @@ try {
     await p.fill('#chat-input', 'me lembra de revisar genética amanhã às 19h'); await p.click('#send-btn');
     await p.waitForFunction(() => [...document.querySelectorAll('.msg.pito')].some((m) => /Vou te lembrar amanhã/.test(m.textContent)));
   });
+  await check('simulado ENEM (mini): questões chegam aos poucos, responde, entrega e vê o relatório', async () => {
+    await p.click('.nav [data-go="quiz"]'); await p.click('#view-quiz [data-go="exam"]');
+    await p.click('[data-t="mini"]'); await p.click('#ex-go');
+    await p.waitForSelector('#ex-q .opt'); await shot('10-simulado');
+    for (let k = 0; k < 6; k++) { await p.waitForSelector('#ex-q .opt'); await p.click('#ex-q .opt[data-l="A"]'); await p.click('#ex-next'); }
+    await p.waitForFunction(() => !/criando/.test(document.querySelector('#ex-count')?.textContent || 'criando'), null, { timeout: 60000 });
+    await p.click('#ex-end'); await p.click('#ex-ok');
+    await p.waitForSelector('text=Nota estimada'); await shot('11-simulado-resultado');
+    ok(/TRI/.test(await p.innerText('#view-exam')), 'sem o aviso da TRI');
+  });
+  await check('prova oficial: folha de respostas + gabarito digitado → correção por área', async () => {
+    await p.click('.nav [data-go="quiz"]'); await p.click('#view-quiz [data-go="official"]');
+    await p.selectOption('#of-day', '2'); await p.click('#of-new');
+    await p.click('[data-n="91"][data-l="A"]'); await p.click('[data-n="92"][data-l="C"]');
+    await p.fill('#of-key', '91 A 92 B 93 X'); // digitando enquanto a folha ainda se redesenha: não pode perder
+    await p.waitForSelector('[data-n="92"][data-l="C"].on'); await p.waitForTimeout(300);
+    ok((await p.inputValue('#of-key')) === '91 A 92 B 93 X', 'o gabarito digitado sumiu');
+    await p.click('#of-key-save');
+    await p.waitForSelector('text=Resultado: 1/2'); await shot('12-prova-oficial');
+  });
+  await check('metas e conquistas: cria meta e vê medalhas ganhas', async () => {
+    await p.click('.nav [data-go="more"]'); await p.click('#view-more [data-go="progress"]');
+    await p.waitForSelector('#g-new'); await p.click('#g-new');
+    await p.selectOption('#g-type', 'questions'); await p.fill('#g-target', '20'); await p.click('#g-save');
+    await p.waitForSelector('#pg-goals >> text=20 questões');
+    await p.waitForSelector('.badge-item.on');
+    await p.waitForSelector('#pg-week >> text=Semana');
+    await shot('13-progresso'); await p.screenshot({ path: path.join(shots, '13b-progresso-inteiro.png'), fullPage: true });
+  });
+  await check('avisos: lembrete diário salvo; painel do administrador mostra as pessoas', async () => {
+    await p.click('[data-go="settings"]'); await p.waitForSelector('#nt-daily');
+    await p.fill('#nt-time', '07:30'); await p.dispatchEvent('#nt-time', 'change');
+    await p.waitForTimeout(400);
+    const s2 = await p.evaluate(async () => (await (await fetch('/api/settings')).json()).notifications);
+    ok(s2.dailyTime === '07:30', `horário não salvou: ${JSON.stringify(s2)}`);
+    await p.waitForSelector('#ppl-list .list-item');
+  });
   await check('fechar e abrir de novo: continua logado e NÃO repete as perguntas', async () => {
     await p.reload(); await p.waitForSelector('#streak'); await p.waitForTimeout(1200);
     ok(await p.locator('#onboarding').isHidden(), 'perguntou de novo ou pediu para entrar');

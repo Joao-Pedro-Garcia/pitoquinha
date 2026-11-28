@@ -18,6 +18,7 @@ export const DEFAULT_PROFILE = {
   level: 'intermediario', // iniciante | intermediario | avancado
   goalScore: 0, // meta de nota média (opcional)
   onboarded: false,
+  shareProgress: false, // deixar o administrador ver o resumo do progresso (nunca as conversas)
 };
 
 const clampNum = (v, min, max, def) => { const n = Number(v); return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : def; };
@@ -54,6 +55,7 @@ export function updateProfile(patch = {}) {
   if ('language' in patch) p.language = patch.language === 'espanhol' ? 'espanhol' : 'ingles';
   if ('level' in patch && ['iniciante', 'intermediario', 'avancado'].includes(patch.level)) p.level = patch.level;
   if ('goalScore' in patch) p.goalScore = clampNum(patch.goalScore, 0, 1000, 0);
+  if ('shareProgress' in patch) p.shareProgress = !!patch.shareProgress;
   if ('onboarded' in patch) { p.onboarded = !!patch.onboarded; if (p.onboarded) p.onboardVersion = ONBOARD_VERSION; }
   return save(FILE, p);
 }

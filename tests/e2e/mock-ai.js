@@ -9,6 +9,7 @@ const Q = (n, topic) => ({ questions: Array.from({ length: n }, (_, i) => ({
 })) });
 
 function reply(system, user, hasImage) {
+  if (/resumo da semana/i.test(system)) return 'Semana boa! Você manteve o ritmo e os acertos subiram. Foco da próxima semana: revisar os erros de Química.';
   if (/flashcards/i.test(user)) return JSON.stringify({ cards: [{ front: 'O que é mitose?', back: 'Divisão celular que gera duas células iguais.' }, { front: 'Onde ocorre a respiração celular?', back: 'Na mitocôndria.' }, { front: 'O que é meiose?', back: 'Divisão que gera 4 células com metade dos cromossomos.' }], topic: 'Citologia' });
   if (/questão\(ões\)|questoes|"questions"/i.test(system + user)) { const n = Number((user.match(/Crie (\d+)/) || [])[1] || 3); const t = (user.match(/assunto: ([^.]+)/) || [])[1] || 'geral'; return JSON.stringify(Q(n, t)); }
   if (/corretora experiente/i.test(system)) return JSON.stringify({ transcricao: hasImage ? 'Texto transcrito da foto.' : undefined, tema_identificado: 'Desafios da saúde pública', competencias: [{ nota: 160, comentario: 'Poucos desvios.' }, { nota: 160, comentario: 'Bom repertório.' }, { nota: 120, comentario: 'Argumentos pouco desenvolvidos.' }, { nota: 160, comentario: 'Boa coesão.' }, { nota: 120, comentario: 'Falta detalhamento.' }], pontos_fortes: ['Boa introdução'], melhorias: ['Detalhar a proposta'], intervencao: { agente: true, acao: true, modo: true, finalidade: true, detalhamento: false }, reescrita_sugerida: 'Exemplo de parágrafo.', resumo: 'Redação boa, com espaço para crescer.' });

@@ -3,6 +3,7 @@
 import crypto from 'node:crypto';
 import { load, save } from '../core/store.js';
 import { validSubject } from './catalog.js';
+import { recordReview } from './learner.js';
 
 const FILE = 'flashcards';
 const db = () => load(FILE, { cards: [] });
@@ -64,6 +65,7 @@ export function review(id, gradeName, { now = new Date() } = {}) {
   if (i < 0) return null;
   d.cards[i] = schedule(d.cards[i], grade, now);
   commit(d);
+  recordReview({ now });
   return d.cards[i];
 }
 

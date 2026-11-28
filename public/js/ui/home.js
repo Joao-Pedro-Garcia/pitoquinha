@@ -2,6 +2,7 @@
 import { api } from '../core/api.js';
 import { esc } from './dom.js';
 import { app, cat, loadingHTML } from './shared.js';
+import { goalsHTML, celebrate } from './growth.js';
 
 const ICON = { review: '🃏', simulado: '⏱️', essay: '✍️' };
 function greeting(name) {
@@ -36,6 +37,8 @@ export async function renderHome(el) {
       <button class="action" type="button" data-go="cards"><span class="ic">🃏</span><b>Revisar</b><small>${d.cards.due ? `${d.cards.due} cartão(ões) para hoje` : d.cards.total ? 'Nada vencendo hoje 🎉' : 'Crie seus flashcards'}</small></button>
     </div>
 
+    ${d.exam ? `<button class="card soft" type="button" data-go="exam" style="text-align:left;width:100%;border:0"><b>📝 Simulado em andamento</b><br><span class="small">${esc(d.exam.title)} · ${d.exam.answered}/${d.exam.n} respondidas — toque para continuar</span></button>` : ''}
+    ${[0, 1, 2].includes(new Date().getDay()) ? '<button class="card soft" type="button" data-go="progress" style="text-align:left;width:100%;border:0"><b>📊 Seu relatório da semana está pronto</b><br><span class="small">O que melhorou, o que reforçar e o foco da semana.</span></button>' : ''}
     <div class="card">
       <div class="row between"><h3>Missão de hoje · ${esc(d.today.name)}</h3><span class="pill ${done === total && total ? 'ok' : 'prim'}">${done}/${total}</span></div>
       ${d.today.rest || !total ? '<p class="muted">Hoje é descanso no seu plano. Se quiser, faça só a revisão de flashcards (15 min). 💤</p>' : `<div class="blocks">${d.today.blocks.map((b) => `
@@ -54,11 +57,13 @@ export async function renderHome(el) {
       ${!d.methods.quizDone ? '<button class="btn small" type="button" data-go="methods" style="margin-top:10px">Responder "Como eu aprendo melhor?"</button>' : ''}
     </div>` : `<div class="card soft"><h3>🏆 Seu método ideal até agora</h3><p style="margin:0">${d.methods.top.slice(0, 2).map((m) => `${esc(c?.methods.find((x) => x.id === m.id)?.emoji || '')} <b>${esc(c?.methods.find((x) => x.id === m.id)?.name || m.id)}</b> (${m.score}/100)`).join(' · ')}</p><button class="link" type="button" data-go="methods">Ver todos os métodos ›</button></div>`}
 
+    ${d.goals?.list?.length ? `<div class="card"><div class="row between"><h3>🎯 Metas</h3><button class="link" type="button" data-go="progress">Ver ›</button></div>${goalsHTML(d.goals.list, { compact: true })}</div>` : ''}
     <div class="card">
       <div class="row between"><h3>Como você está</h3><button class="link" type="button" data-go="progress">Detalhes ›</button></div>
       ${d.areas.map((a) => `<div class="meter-row"><span>${esc(c?.areas[a.area]?.emoji || '')} ${esc(c?.areas[a.area]?.short || a.name)}</span><div class="bar ${a.area === 'redacao' ? 'accent' : ''}"><i style="width:${a.mastery ?? 0}%"></i></div><b>${a.mastery == null ? '—' : `${a.mastery}%`}</b></div>`).join('')}
       <p class="small muted" style="margin:6px 0 0">${d.streak.today.q ? `Hoje: ${d.streak.today.q} questões (${d.streak.today.ok} certas) · ${d.streak.today.min} min de sessão.` : 'As barras enchem conforme você faz questões.'}${d.errors ? ` · <a href="#" id="h-errors">${d.errors} no caderno de erros</a>` : ''}</p>
     </div>`;
+  if (d.goals?.fresh?.length) celebrate(d.goals.fresh);
   el.querySelector('#h-photo').onclick = () => app.openCamera();
   el.querySelector('#h-ask').onclick = () => app.go('chat');
   el.querySelector('#h-quiz').onclick = () => app.go('quiz', { autoStart: true, n: 5 });
